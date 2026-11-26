@@ -137,3 +137,26 @@ model ReminderTask {
   createdBy String // "nam" | "nu"
   createdAt DateTime @default(now())
 }
+
+// Nhà 3D: vị trí hiện tại của mỗi người để 2 máy thấy nhau di chuyển (polling ~4 lần/giây).
+// updatedAt cũ hơn vài giây = người đó đã rời nhà / đóng tab.
+model HousePresence {
+  userId    String   @id // "nam" | "nu"
+  x         Float
+  z         Float
+  y         Float    @default(0)
+  rot       Float    @default(0)
+  floor     Int      @default(0)
+  stairs    Boolean  @default(false)
+  action    String? // id điểm tương tác đang dùng (ngồi sofa, nằm giường...), null = đang đứng/đi
+  updatedAt DateTime @default(now())
+}
+
+// Nhà 3D: ảnh kỷ niệm treo ở các khung trên tường. Ảnh được thu nhỏ + nén JPEG ở trình duyệt
+// trước khi gửi lên (vài trăm KB), lưu thẳng dạng data URL — ít ảnh nên không cần kho file riêng.
+model WallPhoto {
+  slot      String   @id // id khung ảnh, xem PHOTO_SLOTS trong components/house/layout.ts
+  dataUrl   String
+  updatedBy String // "nam" | "nu"
+  updatedAt DateTime @default(now())
+}

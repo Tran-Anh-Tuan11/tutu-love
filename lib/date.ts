@@ -46,6 +46,12 @@ export function endOfTodayLocal(): Date {
   return new Date(Date.UTC(y, m - 1, d, 23, 59, 59, 999) - VN_OFFSET_MS);
 }
 
+// Giờ VN hiện tại dạng số thập phân (VD 18.5 = 18:30) — dùng cho trời ngày/đêm của Nhà 3D.
+export function vnHourNow(): number {
+  const vn = vnWallClock(new Date());
+  return vn.getUTCHours() + vn.getUTCMinutes() / 60 + vn.getUTCSeconds() / 3600;
+}
+
 export function isAfter18h(): boolean {
   return vnWallClock(new Date()).getUTCHours() >= 18;
 }

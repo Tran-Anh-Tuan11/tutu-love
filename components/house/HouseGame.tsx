@@ -4,15 +4,31 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import Character from "./Character";
-import { Ground, HouseShell } from "./Exterior";
+import Dogs from "./Dogs";
+import { Balcony, Fountain, GarageRoof, Ground, HouseShell, SwingSeat } from "./Exterior";
 import { Floor0, Floor1, Stairs } from "./Interior";
+import Photos from "./Photos";
+import Sky from "./Sky";
 import { FadeContext, FadeRegistry, Sph, StaticMerge } from "./kit";
 import { GATE_X } from "./layout";
-import { Game, type Loc, type Role } from "./game";
+import { Game, type Loc, type Prompt, type Role, type SkyMode } from "./game";
 
-function World({ game, names, onLocation }: { game: Game; names: Record<Role, string>; onLocation: (l: Loc) => void }) {
+type Photo = { slot: string; dataUrl: string };
+
+function World({
+  game,
+  names,
+  photos,
+  onLocation,
+  onPrompt,
+}: {
+  game: Game;
+  names: Record<Role, string>;
+  photos: Record<string, string>;
+  onLocation: (l: Loc) => void;
+  onPrompt: (p: Prompt | null) => void;
+}) {
   const fade = useMemo(() => new FadeRegistry(), []);
-  const sun = useRef<THREE.DirectionalLight>(null);
   const [view, setView] = useState({ inside: false, upper: false });
   const camera = useThree((s) => s.camera);
 
@@ -21,7 +37,6 @@ function World({ game, names, onLocation }: { game: Game; names: Record<Role, st
     game.tick(dt);
     game.placeCamera(camera, dt);
     game.placeLabels(camera, state.size.width, state.size.height);
-    if (sun.current) game.placeSun(sun.current);
 
     // Ẩn vỏ lâu đài khi vào nhà; chỉ hiện tầng 2 khi đang ở trên đó (kiểu nhìn cắt ngang).
     const inside = game.inside();
@@ -32,42 +47,34 @@ function World({ game, names, onLocation }: { game: Game; names: Record<Role, st
 
     const loc = game.locationChange();
     if (loc) onLocation(loc);
+    const p = game.promptChange();
+    if (p !== undefined) onPrompt(p);
   });
 
   return (
     <FadeContext.Provider value={fade}>
       <color attach="background" args={["#bfe6ff"]} />
-      <fog attach="fog" args={["#d9f0ff", 45, 95]} />
-      <hemisphereLight args={["#fff8f0", "#9cc58a", 1.1]} />
-      <ambientLight intensity={0.35} />
-      <directionalLight
-        ref={sun}
-        intensity={2.1}
-        color="#fff4e0"
-        castShadow
-        shadow-mapSize={[2048, 2048]}
-        shadow-camera-left={-22}
-        shadow-camera-right={22}
-        shadow-camera-top={22}
-        shadow-camera-bottom={-22}
-        shadow-camera-near={1}
-        shadow-camera-far={70}
-        shadow-bias={-0.0004}
-      />
+      <fog attach="fog" args={["#d9f0ff", 55, 120]} />
+      <Sky game={game} />
       <Clouds />
       <StaticMerge>
         <Ground />
       </StaticMerge>
+      <GarageRoof />
+      <Fountain />
+      <SwingSeat />
+      <Balcony sign={`Nhà của ${names.nam} & ${names.nu}`} />
       <group visible={!view.inside}>
         <StaticMerge>
-          <HouseShell ownerLabel={`Nhà của ${names.nam} & ${names.nu}`} />
+          <HouseShell />
         </StaticMerge>
       </group>
-      {/* Đang ở tầng 2 thì tầng 1 bị sàn che hết — ẩn luôn cho nhẹ, chỉ giữ cầu thang (nhìn qua lỗ cầu thang). */}
+      {/* Đang ở tầng 2 thì tầng 1 bị sàn che hết — ẩn luôn cho nhẹ, chỉ giữ cầu thang. */}
       <group visible={view.inside && !view.upper}>
         <StaticMerge>
           <Floor0 />
         </StaticMerge>
+        <Photos floor={0} photos={photos} />
       </group>
       <group visible={view.inside}>
         <StaticMerge>
@@ -78,9 +85,11 @@ function World({ game, names, onLocation }: { game: Game; names: Record<Role, st
         <StaticMerge>
           <Floor1 />
         </StaticMerge>
+        <Photos floor={1} photos={photos} />
       </group>
       <Character kind="nam" body={game.bodies.nam} />
       <Character kind="nu" body={game.bodies.nu} />
+      <Dogs game={game} />
     </FadeContext.Provider>
   );
 }
@@ -91,10 +100,10 @@ function Clouds() {
     if (g.current) g.current.position.x = ((g.current.position.x + dt * 0.6 + 60) % 120) - 60;
   });
   const puffs: [number, number, number][] = [
-    [-20, 26, -40],
-    [10, 30, -45],
-    [35, 24, -30],
-    [-45, 28, -20],
+    [-20, 30, -50],
+    [10, 34, -55],
+    [35, 28, -40],
+    [-45, 32, -30],
   ];
   return (
     <group ref={g}>
@@ -160,6 +169,25 @@ function Joystick({ onMove }: { onMove: (x: number, y: number, run: boolean) => 
   );
 }
 
+// Thu nhỏ + cắt ảnh về 4:3 (960×720) rồi nén JPEG ngay trên máy trước khi gửi lên.
+async function compressImage(file: File): Promise<string> {
+  const img = await createImageBitmap(file);
+  const W = 960;
+  const H = 720;
+  const scale = Math.max(W / img.width, H / img.height);
+  const sw = W / scale;
+  const sh = H / scale;
+  const cv = document.createElement("canvas");
+  cv.width = W;
+  cv.height = H;
+  cv.getContext("2d")!.drawImage(img, (img.width - sw) / 2, (img.height - sh) / 2, sw, sh, 0, 0, W, H);
+  img.close();
+  return cv.toDataURL("image/jpeg", 0.85);
+}
+
+const SKY_LABEL: Record<SkyMode, string> = { auto: "🌗 Giờ VN", day: "☀️ Ban ngày", night: "🌙 Ban đêm" };
+const SKY_NEXT: Record<SkyMode, SkyMode> = { auto: "day", day: "night", night: "auto" };
+
 // ---------- Khung game + HUD ----------
 
 export default function HouseGame({ myRole, names }: { myRole: Role | null; names: Record<Role, string> }) {
@@ -167,9 +195,156 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
   const [controlled, setControlled] = useState<Role>(myRole ?? "nam");
   const [loc, setLoc] = useState<Loc>({ id: "san", name: "Sân nhà", emoji: "🌳", floor: 0 });
   const [toast, setToast] = useState<string | null>(null);
+  const [prompt, setPrompt] = useState<Prompt | null>(null);
+  const [partnerOnline, setPartnerOnline] = useState(false);
+  const [partnerLoc, setPartnerLoc] = useState<string | null>(null);
+  const [skyMode, setSkyMode] = useState<SkyMode>("auto");
+  const [photos, setPhotos] = useState<Record<string, string>>({});
   const [full, setFull] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
+  const fileInput = useRef<HTMLInputElement>(null);
+  const pendingSlot = useRef<string | null>(null);
   const drag = useRef<{ id: number; x: number } | null>(null);
+  const other: Role = (myRole ?? "nam") === "nam" ? "nu" : "nam";
+
+  // ---------- Ảnh treo tường ----------
+  const loadPhotos = useCallback(async () => {
+    try {
+      const res = await fetch("/api/house/photos");
+      if (!res.ok) return;
+      const d = (await res.json()) as { photos: Photo[] };
+      const map: Record<string, string> = {};
+      for (const p of d.photos) map[p.slot] = p.dataUrl;
+      game.setPhotosFilled(Object.keys(map));
+      setPhotos(map);
+    } catch {
+      // Lỗi mạng: giữ ảnh cũ.
+    }
+  }, [game]);
+
+  useEffect(() => {
+    let active = true;
+    fetch("/api/house/photos")
+      .then((r) => (r.ok ? r.json() : { photos: [] }))
+      .then((d: { photos: Photo[] }) => {
+        if (!active) return;
+        const map: Record<string, string> = {};
+        for (const p of d.photos) map[p.slot] = p.dataUrl;
+        game.setPhotosFilled(Object.keys(map));
+        setPhotos(map);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [game]);
+
+  async function onFile(e: React.ChangeEvent<HTMLInputElement>) {
+    const file = e.target.files?.[0];
+    const slot = pendingSlot.current;
+    e.target.value = "";
+    if (!file || !slot) return;
+    setToast("⏳ Đang treo ảnh…");
+    try {
+      const dataUrl = await compressImage(file);
+      const res = await fetch("/api/house/photos", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ slot, dataUrl }),
+      });
+      if (!res.ok) throw new Error();
+      setPhotos((p) => ({ ...p, [slot]: dataUrl }));
+      game.markPhoto(slot);
+      setToast("🖼️ Đã treo ảnh lên tường");
+    } catch {
+      setToast("😢 Không đọc được ảnh này, thử ảnh khác nhé");
+    }
+  }
+
+  // ---------- Đồng bộ vị trí với người kia ----------
+  useEffect(() => {
+    if (!myRole) return;
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    let lastSent = "";
+    let lastRemote = "";
+    let photosVersion: string | null = null;
+    let wasOnline = false;
+
+    const tickNet = async () => {
+      if (stopped) return;
+      let delay = 3000;
+      if (document.hidden) {
+        timer = setTimeout(tickNet, 2000);
+        return;
+      }
+      if (game.controlled === myRole) {
+        const s = game.snapshot();
+        const sig = `${s.x.toFixed(2)}|${s.z.toFixed(2)}|${s.floor}|${s.action}`;
+        const meMoving = sig !== lastSent;
+        lastSent = sig;
+        try {
+          const res = await fetch("/api/house/presence", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(s),
+          });
+          if (res.ok && !stopped) {
+            const d = await res.json();
+            game.setRemote(d.partner);
+            const online = !!d.partner;
+            if (online !== wasOnline) {
+              wasOnline = online;
+              setPartnerOnline(online);
+              // Người kia online thì mỗi người chỉ điều khiển nhân vật của mình.
+              if (online && game.controlled !== myRole) {
+                game.setControlled(myRole);
+                setControlled(myRole);
+              }
+              setToast(online ? `💞 ${names[other]} vừa vào nhà` : `👋 ${names[other]} đã rời nhà`);
+            }
+            if (online) {
+              const l = game.partnerLocation();
+              setPartnerLoc(`${l.emoji} ${l.name}`);
+            }
+            const rsig = d.partner ? `${d.partner.x.toFixed(2)}|${d.partner.z.toFixed(2)}|${d.partner.action}` : "";
+            const partnerMoving = rsig !== lastRemote;
+            lastRemote = rsig;
+            if (photosVersion !== null && d.photosVersion !== photosVersion) loadPhotos();
+            photosVersion = d.photosVersion;
+            // Có người đang đi thì cập nhật dày (~4 lần/giây), đứng yên thì thưa ra cho đỡ tốn request.
+            delay = online ? (meMoving || partnerMoving ? 250 : 900) : meMoving ? 1500 : 3000;
+          }
+        } catch {
+          delay = 3000;
+        }
+      }
+      timer = setTimeout(tickNet, delay);
+    };
+    tickNet();
+
+    const leave = () => {
+      navigator.sendBeacon?.("/api/house/presence", new Blob([JSON.stringify({ leave: true })], { type: "application/json" }));
+    };
+    window.addEventListener("pagehide", leave);
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      leave();
+      window.removeEventListener("pagehide", leave);
+      game.setRemote(null);
+    };
+  }, [game, myRole, names, other, loadPhotos]);
+
+
+  // ---------- Bàn phím ----------
+  const doAct = useCallback(() => {
+    const r = game.act();
+    if (r?.photo) {
+      pendingSlot.current = r.photo;
+      fileInput.current?.click();
+    }
+  }, [game]);
 
   useEffect(() => {
     const pressed = new Set<string>();
@@ -191,6 +366,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "q") game.rotate(Math.PI / 4);
       if (k === "e") game.rotate(-Math.PI / 4);
+      if ((k === "f" || k === " " || k === "enter") && !e.repeat) doAct();
       pressed.add(k);
       recompute();
     };
@@ -210,9 +386,8 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [game]);
+  }, [game, doAct]);
 
-  // Cuộn chuột để zoom (cần passive: false để chặn cuộn trang).
   useEffect(() => {
     const el = wrap.current;
     if (!el) return;
@@ -237,7 +412,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
 
   useEffect(() => {
     if (!toast) return;
-    const t = setTimeout(() => setToast(null), 1800);
+    const t = setTimeout(() => setToast(null), 2000);
     return () => clearTimeout(t);
   }, [toast]);
 
@@ -254,6 +429,19 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
     setControlled(next);
   }
 
+  function cycleSky() {
+    const next = SKY_NEXT[skyMode];
+    game.setSkyMode(next);
+    setSkyMode(next);
+  }
+
+  // Nút ngắm trời chỉ hiện khi trời tối (kiểm tra thưa, không cần mỗi khung hình).
+  const [isNight, setIsNight] = useState(false);
+  useEffect(() => {
+    const t = setInterval(() => setIsNight(game.night > 0.5), 1000);
+    return () => clearInterval(t);
+  }, [game]);
+
   const btn = "rounded-full bg-white/85 hover:bg-white shadow px-3 py-1.5 text-sm font-medium text-[var(--ink)] backdrop-blur";
 
   return (
@@ -264,7 +452,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       <Canvas
         shadows
         dpr={[1, 2]}
-        camera={{ fov: 45, near: 0.3, far: 200, position: [GATE_X, 10, 33] }}
+        camera={{ fov: 45, near: 0.3, far: 400, position: [GATE_X, 10, 47] }}
         gl={{ antialias: true }}
         // Kéo chuột / vuốt trên khung hình để xoay camera.
         onPointerDown={(e) => {
@@ -284,10 +472,10 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
         }}
         style={{ touchAction: "none" }}
       >
-        <World game={game} names={names} onLocation={onLocation} />
+        <World game={game} names={names} photos={photos} onLocation={onLocation} onPrompt={setPrompt} />
       </Canvas>
 
-      {/* Bảng tên trên đầu 2 nhân vật — Game.placeLabels() dời vị trí mỗi khung hình */}
+      {/* Bảng tên trên đầu nhân vật + chó — Game.placeLabels() dời vị trí mỗi khung hình */}
       {(["nam", "nu"] as Role[]).map((r) => (
         <div
           key={r}
@@ -302,28 +490,69 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
           {names[r]}
         </div>
       ))}
+      {game.dogs.map((d, i) => (
+        <div
+          key={d.name}
+          ref={(el) => game.setLabel(`dog${i}`, el)}
+          className="pointer-events-none absolute left-0 top-0 whitespace-nowrap rounded-full bg-white/80 px-2 py-0.5 text-[11px] font-medium text-[var(--ink)]"
+        >
+          🐶 {d.name}
+        </div>
+      ))}
 
-      {/* Vị trí hiện tại */}
-      <div className="absolute top-3 left-3 rounded-full bg-white/85 shadow px-3 py-1.5 text-sm font-medium backdrop-blur">
-        📍 {loc.name}
-        {loc.id !== "san" && loc.id !== "vuon" && <span className="text-[var(--ink-soft)]"> · Tầng {loc.floor + 1}</span>}
+      {/* Vị trí hiện tại + trạng thái người kia */}
+      <div className="absolute top-3 left-3 flex flex-col items-start gap-1.5">
+        <div className="rounded-full bg-white/85 shadow px-3 py-1.5 text-sm font-medium backdrop-blur">
+          📍 {loc.name}
+          {loc.id !== "san" && loc.id !== "vuon" && <span className="text-[var(--ink-soft)]"> · Tầng {loc.floor + 1}</span>}
+        </div>
+        {myRole && (
+          <div className="rounded-full bg-white/75 shadow px-3 py-1 text-xs backdrop-blur">
+            {partnerOnline ? (
+              <>
+                🟢 {names[other]} đang ở nhà{partnerLoc ? ` · ${partnerLoc}` : ""}
+              </>
+            ) : (
+              <>⚪ {names[other]} chưa vào nhà</>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Thông báo khi bước vào phòng mới */}
       {toast && (
-        <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 rounded-2xl bg-white/90 px-5 py-2 text-lg font-display italic shadow-lg">
+        <div className="pointer-events-none absolute top-24 left-1/2 -translate-x-1/2 rounded-2xl bg-white/90 px-5 py-2 text-lg font-display italic shadow-lg whitespace-nowrap">
           {toast}
         </div>
       )}
 
-      <div className="absolute top-3 right-3 flex flex-wrap justify-end gap-2 max-w-[70%]">
-        <button className={btn} onClick={switchCharacter} title="Đổi nhân vật đang điều khiển">
-          🔄 Điều khiển: {names[controlled]}
+      <div className="absolute top-3 right-3 flex flex-wrap justify-end gap-2 max-w-[60%]">
+        <button className={btn} onClick={cycleSky} title="Đổi trời: theo giờ Việt Nam / ngày / đêm">
+          {SKY_LABEL[skyMode]}
         </button>
+        {isNight && (
+          <button className={btn} onClick={() => game.toggleSkyLook()} title="Ngước nhìn bầu trời xem pháo hoa">
+            🎆 Ngắm trời
+          </button>
+        )}
+        {!partnerOnline && (
+          <button className={btn} onClick={switchCharacter} title="Đổi nhân vật đang điều khiển">
+            🔄 {names[controlled]}
+          </button>
+        )}
         <button className={btn} onClick={toggleFull} title="Toàn màn hình">
           {full ? "↙" : "⛶"}
         </button>
       </div>
+
+      {/* Nút tương tác theo ngữ cảnh: ngồi, nằm, hát, tưới rau, treo ảnh... */}
+      {prompt && (
+        <button
+          onClick={doAct}
+          className="absolute bottom-24 md:bottom-14 left-1/2 -translate-x-1/2 rounded-full bg-[var(--nu)] text-white shadow-lg px-5 py-2.5 text-base font-semibold hover:brightness-110 active:scale-95 transition"
+        >
+          {prompt.label} <span className="hidden md:inline text-xs opacity-80">(F)</span>
+        </button>
+      )}
 
       <div className="absolute bottom-4 right-4 flex flex-col gap-2 items-end">
         <div className="flex gap-2">
@@ -345,9 +574,10 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       </div>
 
       <Joystick onMove={onJoy} />
+      <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={onFile} />
 
-      <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 hidden md:block rounded-full bg-black/35 text-white text-xs px-3 py-1">
-        WASD / mũi tên để đi · giữ Shift để chạy · Q/E hoặc kéo chuột để xoay · cuộn để zoom
+      <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 hidden md:block rounded-full bg-black/35 text-white text-xs px-3 py-1 whitespace-nowrap">
+        WASD đi · Shift chạy · F tương tác · Q/E hoặc kéo chuột để xoay · cuộn để zoom
       </div>
     </div>
   );

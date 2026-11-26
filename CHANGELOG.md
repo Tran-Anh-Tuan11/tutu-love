@@ -70,6 +70,16 @@ Thứ tự các lần sửa (mỗi lần lộ ra thêm 1 lớp bug):
 - Điều khiển: WASD/mũi tên, Shift chạy, Q/E hoặc kéo để xoay camera, cuộn/nút để zoom; điện thoại có joystick.
 - Kỹ thuật đáng nhớ: tường nằm giữa camera và người chơi tự mờ (kiểu The Sims) để thấy cả phòng; mesh tĩnh được gộp theo vật liệu (`StaticMerge`) để giảm draw call từ ~1.800 xuống ~250–450. Bỏ `@react-three/drei` vì `Html` của nó lỗi unmount với React 19 StrictMode (mất bảng tên) — bảng tên giờ là thẻ DOM tự chiếu toạ độ.
 
+## 10. Nhà 3D — bản lớn thứ 2
+
+- **2 người online cùng lúc**: bảng `HousePresence` + `POST /api/house/presence` (polling, vì Vercel không giữ websocket). HUD hiện "🟢 … đang ở nhà · phòng nào". Khi người kia offline, nhân vật của họ tự đi theo như cũ.
+- **Tương tác** (nút theo ngữ cảnh / phím F): ngồi sofa, nằm giường (3 giường), ngâm bồn tắm, cầm mic hát karaoke (có tim bay), tưới rau, ngồi xích đu, uống trà ở chòi, ngồi bàn làm việc, ăn uống + ngắm pháo hoa trên ban công, ngồi vào xe. Người kia (khi chưa online) ngồi/nằm cùng ở chỗ bên cạnh.
+- **Ngày/đêm theo giờ VN** (`vnHourNow()`), có nút chuyển Giờ VN / Ngày / Đêm. Ban đêm: trăng, sao, đèn sân + cửa sổ sáng, **pháo hoa** (có pháo hình trái tim); ngồi ghế ngắm / xích đu / chòi trà thì camera ngước lên trời, hoặc bấm "🎆 Ngắm trời".
+- **Ảnh kỷ niệm thật treo tường**: 14 khung (phòng khách, hành lang ảnh tầng 2, phòng ngủ). Ảnh cắt 4:3 + nén JPEG trên máy rồi lưu bảng `WallPhoto` (data URL); máy kia tự tải lại khi có ảnh mới.
+- **Nhà to hơn** (32×20m): thêm phòng ngủ khách, phòng ngủ xanh, phòng tắm (thông phòng ngủ chính), phòng thay đồ, phòng sinh hoạt, sảnh có đàn piano, **ban công 18×6m** (bàn ăn 10 ghế, BBQ, ghế ngắm pháo hoa, dây đèn).
+- **Ngoài sân**: đài phun nước có tia nước, chòi uống trà, xích đu 2 chỗ, 2 chú chó (Mochi, Bông) tự đi dạo/chạy theo, vuốt ve được; **gara + xe mui trần màu hồng**; cổng xe riêng.
+- Kiểm tra: mô phỏng đi bộ khắp nhà + thử mọi tương tác (ALL OK); test thật 2 trình duyệt đăng nhập 2 tài khoản trên `/nha` (thấy nhau ngồi sofa, ảnh treo bên này hiện bên kia, rời tab thì bên kia thấy offline).
+
 ## Ghi chú vận hành
 
 - **1 database Neon dùng chung** cho cả local dev và production — dữ liệu là thật (2 người dùng thật: "Tuấn" và tên hiện tại của người còn lại), không phải dữ liệu test. Bất kỳ session nào làm việc tiếp cũng phải cẩn thận không xóa/ghi đè dữ liệu thật khi test.

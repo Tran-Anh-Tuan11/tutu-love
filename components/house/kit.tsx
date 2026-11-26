@@ -45,8 +45,16 @@ export function mat(color: string, opts: { emissive?: string; intensity?: number
   return m;
 }
 
+// Vật liệu đổi theo ngày/đêm — Sky cập nhật độ phát sáng mỗi khung hình.
+export const NIGHT_MATS = {
+  glass: new THREE.MeshStandardMaterial({ color: "#9fd4f2", roughness: 0.15, emissive: "#cfeeff", emissiveIntensity: 0.2 }),
+  bulb: new THREE.MeshStandardMaterial({ color: "#fff6d8", emissive: "#ffd98a", emissiveIntensity: 0.4 }),
+  fairy: new THREE.MeshStandardMaterial({ color: "#fff6c8", emissive: "#ffe58a", emissiveIntensity: 0.6 }),
+};
+
 type Common = {
   p: V3;
+  m?: THREE.Material;
   c: string;
   r?: V3;
   glow?: string;
@@ -57,11 +65,11 @@ type Common = {
 };
 
 // Hộp: p = tâm, s = kích thước.
-export function B({ p, s, c, r, glow, glowI, rough, metal, shadow = true }: Common & { s: V3 }) {
+export function B({ p, s, c, m, r, glow, glowI, rough, metal, shadow = true }: Common & { s: V3 }) {
   return (
     <mesh
       geometry={GEO.box}
-      material={mat(c, { emissive: glow, intensity: glowI, rough, metal })}
+      material={m ?? mat(c, { emissive: glow, intensity: glowI, rough, metal })}
       position={p}
       scale={s}
       rotation={r}
@@ -83,12 +91,12 @@ export function BX({ x, y, z, c, ...rest }: Omit<Common, "p"> & { x: [number, nu
   );
 }
 
-export function Sph({ p, rad, c, sc, r, glow, glowI, rough, metal, shadow = true }: Common & { rad: number; sc?: V3 }) {
+export function Sph({ p, rad, c, m, sc, r, glow, glowI, rough, metal, shadow = true }: Common & { rad: number; sc?: V3 }) {
   const s: V3 = sc ? [rad * sc[0], rad * sc[1], rad * sc[2]] : [rad, rad, rad];
   return (
     <mesh
       geometry={GEO.sphere}
-      material={mat(c, { emissive: glow, intensity: glowI, rough, metal })}
+      material={m ?? mat(c, { emissive: glow, intensity: glowI, rough, metal })}
       position={p}
       scale={s}
       rotation={r}
@@ -99,12 +107,12 @@ export function Sph({ p, rad, c, sc, r, glow, glowI, rough, metal, shadow = true
 }
 
 // Trụ: rad = bán kính, h = cao, top/bottom để làm hình côn.
-export function Cyl({ p, rad, h, c, top, r, glow, glowI, rough, metal, shadow = true, seg }: Common & { rad: number; h: number; top?: number; seg?: number }) {
+export function Cyl({ p, rad, h, c, m, top, r, glow, glowI, rough, metal, shadow = true, seg }: Common & { rad: number; h: number; top?: number; seg?: number }) {
   const geo = top !== undefined || seg ? taper(top ?? 1, 1, seg ?? 16) : GEO.cyl;
   return (
     <mesh
       geometry={geo}
-      material={mat(c, { emissive: glow, intensity: glowI, rough, metal })}
+      material={m ?? mat(c, { emissive: glow, intensity: glowI, rough, metal })}
       position={p}
       scale={[rad, h, rad]}
       rotation={r}
@@ -406,14 +414,15 @@ export function FadeMesh({
   );
 }
 
-// Nhóm đồ gắn tường (cửa sổ): ẩn đi khi bức tường chứa nó đang bị cắt.
-export function CutGroup({ p, ry, children }: { p: V3; ry: number; children: ReactNode }) {
+// Nhóm đồ gắn tường (cửa sổ, khung ảnh): ẩn đi khi bức tường chứa nó đang bị cắt.
+// box: vùng dùng để kiểm tra che khuất thay cho hộp bao của cả nhóm (VD chỉ sàn ban công).
+export function CutGroup({ p, ry, children, box, cut = true }: { p: V3; ry: number; children: ReactNode; box?: THREE.Box3; cut?: boolean }) {
   const reg = useContext(FadeContext);
   const ref = useRef<THREE.Group>(null);
   useEffect(() => {
     if (!reg || !ref.current) return;
-    return reg.add({ obj: ref.current, mat: null, box: null, cut: true });
-  }, [reg]);
+    return reg.add({ obj: ref.current, mat: null, box: box ?? null, cut });
+  }, [reg, box, cut]);
   return (
     <group ref={ref} position={p} rotation={[0, ry, 0]} userData={{ noMerge: true }}>
       {children}

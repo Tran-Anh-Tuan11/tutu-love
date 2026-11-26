@@ -3,9 +3,10 @@
 import { useRef } from "react";
 import { useFrame } from "@react-three/fiber";
 import * as THREE from "three";
-import { Cyl, Heart, Sph, B } from "./kit";
+import { B, Cyl, Heart, Sph } from "./kit";
+import { SPOT_BY_ID, type SpotKind } from "./layout";
 
-// Trạng thái vị trí của 1 nhân vật — World cập nhật mỗi khung hình, Character chỉ đọc ra để vẽ.
+// Trạng thái của 1 nhân vật — Game cập nhật mỗi khung hình, Character chỉ đọc ra để vẽ.
 export type Body = {
   x: number;
   z: number;
@@ -15,47 +16,130 @@ export type Body = {
   floor: 0 | 1;
   stairs: boolean;
   stuck: number;
+  action: string | null; // id điểm tương tác đang dùng (ngồi sofa, nằm giường...)
+  visible: boolean;
 };
 
 const SKIN = "#ffe1cf";
 const BLUSH = "#ff9fb0";
 
-export default function Character({
-  kind,
-  body,
-}: {
-  kind: "nam" | "nu";
-  body: Body;
-}) {
+// Độ lệch của ghế xích đu theo thời gian — dùng chung cho nhân vật và ghế ngoài sân để khớp nhau.
+export const SWING_LEN = 2.1;
+export function swingAngle(t: number) {
+  return Math.sin(t * 1.7) * 0.32;
+}
+
+function kindOf(action: string | null): SpotKind | null {
+  return action ? (SPOT_BY_ID.get(action)?.kind ?? null) : null;
+}
+
+export default function Character({ kind, body }: { kind: "nam" | "nu"; body: Body }) {
   const root = useRef<THREE.Group>(null);
   const inner = useRef<THREE.Group>(null);
   const legL = useRef<THREE.Group>(null);
   const legR = useRef<THREE.Group>(null);
   const armL = useRef<THREE.Group>(null);
   const armR = useRef<THREE.Group>(null);
+  const mic = useRef<THREE.Group>(null);
+  const can = useRef<THREE.Group>(null);
+  const cup = useRef<THREE.Group>(null);
+  const notes = useRef<THREE.Group>(null);
+  const drops = useRef<THREE.Group>(null);
+  const shadow = useRef<THREE.Mesh>(null);
   const phase = useRef(0);
 
   useFrame((state, dt) => {
     const b = body;
     const g = root.current;
-    if (!b || !g) return;
-    g.position.set(b.x, b.y, b.z);
-    // Xoay mượt về hướng đang đi.
+    if (!g) return;
+    g.visible = b.visible;
+    if (!b.visible) return;
+    const t = state.clock.elapsedTime;
+    const act = kindOf(b.action);
+
+    const px = b.x;
+    let py = b.y;
+    let pz = b.z;
+    if (act === "swing") {
+      const a = swingAngle(t);
+      pz += Math.sin(a) * SWING_LEN;
+      py += SWING_LEN * (1 - Math.cos(a));
+    }
+    g.position.set(px, py, pz);
     let diff = b.rot - g.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    g.rotation.y += diff * Math.min(1, dt * 12);
+    g.rotation.y += act ? diff : diff * Math.min(1, dt * 12);
+
+    const seated = act === "sit" || act === "tea" || act === "swing" || act === "drive";
+    const lying = act === "lie";
+    if (shadow.current) shadow.current.visible = !act;
 
     phase.current += dt * (4 + b.speed * 8);
-    const amp = b.speed;
+    const amp = act ? 0 : b.speed;
     const sw = Math.sin(phase.current) * 0.7 * amp;
-    if (legL.current) legL.current.rotation.x = sw;
-    if (legR.current) legR.current.rotation.x = -sw;
-    if (armL.current) armL.current.rotation.x = -sw * 0.9;
-    if (armR.current) armR.current.rotation.x = sw * 0.9;
+
+    let legRot = sw;
+    let armLRot = -sw * 0.9;
+    let armRRot = sw * 0.9;
+    if (seated) {
+      legRot = -Math.PI / 2;
+      armLRot = -0.4;
+      armRRot = -0.4;
+    }
+    if (act === "tea") {
+      // Thỉnh thoảng nâng tách trà lên nhấp một ngụm.
+      const c = (t % 4) / 4;
+      armRRot = c > 0.6 && c < 0.9 ? -1.9 : -0.6;
+    }
+    if (act === "sing") {
+      armRRot = -2.05 + Math.sin(t * 3) * 0.08;
+      armLRot = -0.3 + Math.sin(t * 2.2) * 0.4;
+    }
+    if (act === "water") {
+      armRRot = -1.15 + Math.sin(t * 2) * 0.08;
+    }
+    if (legL.current) legL.current.rotation.x = seated ? legRot : legRot;
+    if (legR.current) legR.current.rotation.x = seated ? legRot : -legRot;
+    if (armL.current) armL.current.rotation.x = armLRot;
+    if (armR.current) armR.current.rotation.x = armRRot;
+
     if (inner.current) {
-      const t = state.clock.elapsedTime;
-      inner.current.position.y = amp > 0.05 ? Math.abs(Math.sin(phase.current)) * 0.06 : Math.sin(t * 2) * 0.012;
-      inner.current.rotation.z = amp > 0.05 ? 0 : Math.sin(t * 1.3) * 0.03;
+      if (lying) {
+        inner.current.rotation.set(-Math.PI / 2, 0, 0);
+        inner.current.position.set(0, 0.05 + Math.sin(t * 1.2) * 0.008, 0);
+      } else {
+        inner.current.rotation.set(0, 0, 0);
+        let y = amp > 0.05 ? Math.abs(Math.sin(phase.current)) * 0.06 : Math.sin(t * 2) * 0.012;
+        let z = amp > 0.05 || act ? 0 : Math.sin(t * 1.3) * 0.03;
+        if (act === "sing") {
+          y = Math.abs(Math.sin(t * 4)) * 0.05;
+          z = Math.sin(t * 2) * 0.08;
+        }
+        inner.current.position.set(0, y, 0);
+        inner.current.rotation.z = z;
+      }
+    }
+
+    if (mic.current) mic.current.visible = act === "sing";
+    if (can.current) can.current.visible = act === "water";
+    if (cup.current) cup.current.visible = act === "tea";
+
+    // Tim bay lên khi hát.
+    if (notes.current) {
+      notes.current.visible = act === "sing";
+      notes.current.children.forEach((n, i) => {
+        const k = (t * 0.6 + i / 3) % 1;
+        n.position.set(Math.sin((k + i) * 6) * 0.35, 1.7 + k * 1.1, 0.1);
+        n.scale.setScalar(0.15 * (1 - k * 0.6));
+      });
+    }
+    // Giọt nước rơi từ vòi bình tưới.
+    if (drops.current) {
+      drops.current.visible = act === "water";
+      drops.current.children.forEach((d, i) => {
+        const k = (t * 1.6 + i / 6) % 1;
+        d.position.set(0.21 + Math.sin(i * 2.3) * 0.06, 0.78 - k * 0.75, 0.95 + k * 0.25);
+      });
     }
   });
 
@@ -68,7 +152,7 @@ export default function Character({
   return (
     <group ref={root}>
       {/* Bóng tròn mềm dưới chân */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
+      <mesh ref={shadow} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.02, 0]}>
         <circleGeometry args={[0.36, 24]} />
         <meshBasicMaterial color="#000" transparent opacity={0.18} depthWrite={false} />
       </mesh>
@@ -97,17 +181,29 @@ export default function Character({
         {girl && <Heart p={[0, 0.78, 0.15]} size={0.12} c="#ffffff" />}
         {!girl && <B p={[0, 0.87, 0.12]} s={[0.12, 0.05, 0.05]} c="#ffffff" />}
 
-        {/* Tay */}
-        {[
-          [armL, -0.21],
-          [armR, 0.21],
-        ].map(([ref, x]) => (
-          <group key={x as number} ref={ref as React.RefObject<THREE.Group>} position={[x as number, 0.88, 0]}>
-            <Cyl p={[0, -0.12, 0]} rad={0.055} h={0.22} c={shirt} />
-            <Cyl p={[0, -0.25, 0]} rad={0.045} h={0.08} c={SKIN} />
-            <Sph p={[0, -0.31, 0]} rad={0.055} c={SKIN} />
+        {/* Tay — tay phải cầm đồ vật tuỳ hành động */}
+        <group ref={armL} position={[-0.21, 0.88, 0]}>
+          <Cyl p={[0, -0.12, 0]} rad={0.055} h={0.22} c={shirt} />
+          <Cyl p={[0, -0.25, 0]} rad={0.045} h={0.08} c={SKIN} />
+          <Sph p={[0, -0.31, 0]} rad={0.055} c={SKIN} />
+        </group>
+        <group ref={armR} position={[0.21, 0.88, 0]}>
+          <Cyl p={[0, -0.12, 0]} rad={0.055} h={0.22} c={shirt} />
+          <Cyl p={[0, -0.25, 0]} rad={0.045} h={0.08} c={SKIN} />
+          <Sph p={[0, -0.31, 0]} rad={0.055} c={SKIN} />
+          <group ref={mic} visible={false}>
+            <Cyl p={[0, -0.36, 0.02]} rad={0.025} h={0.16} c="#222" />
+            <Sph p={[0, -0.46, 0.02]} rad={0.05} c="#c0c0c0" metal={0.8} rough={0.3} />
           </group>
-        ))}
+          <group ref={can} visible={false} position={[0, -0.36, 0.05]}>
+            <Cyl p={[0, -0.08, 0]} rad={0.1} h={0.18} c="#4cb3a8" metal={0.3} rough={0.4} />
+            <Cyl p={[0, -0.05, 0.16]} rad={0.02} h={0.22} c="#4cb3a8" r={[1.1, 0, 0]} />
+          </group>
+          <group ref={cup} visible={false} position={[0, -0.36, 0.04]}>
+            <Cyl p={[0, 0, 0]} rad={0.05} top={1.2} h={0.08} c="#ffffff" />
+            <Cyl p={[0, 0.035, 0]} rad={0.045} h={0.01} c="#9c6b30" />
+          </group>
+        </group>
 
         {/* Đầu to kiểu chibi */}
         <Sph p={[0, 1.22, 0]} rad={0.33} c={SKIN} />
@@ -144,6 +240,19 @@ export default function Character({
         <Sph p={[0, 1.07, 0.318]} rad={0.028} sc={[1.3, 0.6, 0.6]} c="#d9536f" shadow={false} />
       </group>
 
+      {/* Hiệu ứng: tim bay khi hát, giọt nước khi tưới */}
+      <group ref={notes} visible={false}>
+        {[0, 1, 2].map((i) => (
+          <group key={i}>
+            <Heart p={[0, 0, 0]} size={1} c={["#ff6b9a", "#ffd166", "#c77dff"][i]} glow={["#ff6b9a", "#ffd166", "#c77dff"][i]} />
+          </group>
+        ))}
+      </group>
+      <group ref={drops} visible={false}>
+        {Array.from({ length: 6 }, (_, i) => (
+          <Sph key={i} p={[0, 0, 0]} rad={0.03} c="#7fd3ff" glow="#7fd3ff" glowI={0.5} shadow={false} />
+        ))}
+      </group>
     </group>
   );
 }
