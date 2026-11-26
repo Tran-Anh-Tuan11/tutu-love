@@ -61,6 +61,15 @@ Thứ tự các lần sửa (mỗi lần lộ ra thêm 1 lớp bug):
 - **Có bản dự phòng miễn phí không gọi API**: nếu chưa cấu hình `ANTHROPIC_API_KEY`, route tự chuyển sang `lib/agentRules.ts` — so khớp từ khoá tiếng Việt (bỏ dấu) trên ~6 mẫu câu hỏi cố định, dùng để test luồng widget → route → DB mà không tốn phí, trước khi quyết định trả tiền dùng LLM thật. Widget hiện badge "bản dùng thử · chưa dùng AI" khi đang ở chế độ này.
 - Không cần thêm field `User.birthDate` — ngày sinh vốn đã được lưu như `SpecialDay` lặp hàng năm ("Sinh nhật Tuấn", "Sinh nhật Tú"), agent đọc thẳng từ đó.
 
+## 9. Nhà 3D (`/nha`)
+
+- Thế giới 3D riêng của 2 người bằng three.js + React Three Fiber (`components/house/`), không cần file model/ảnh — mọi thứ dựng từ khối cơ bản + texture vẽ bằng canvas.
+- Lâu đài trắng 2 tầng, mái ngói nâu đậm, 4 tháp tròn mái nhọn; sân có vườn rau (bắp cải, cà rốt, cà chua, xà lách + bù nhìn), ao sen, cổng vòm hoa, hàng rào.
+- Tầng 1: bếp rộng (tủ mint, đảo bếp, bàn ăn 6 ghế), phòng khách TV lớn, phòng karaoke (màn hình, quả cầu disco, đèn màu), sảnh + cầu thang. Tầng 2: phòng ngủ chung, phòng làm việc của Em (tông hồng), phòng làm việc của Anh (xám/xanh).
+- 2 nhân vật chibi (nữ áo hồng váy trắng, nam áo xanh quần đen) có bảng tên lấy từ `User.name`. Người đăng nhập điều khiển nhân vật của mình (đổi được), người kia tự đi theo dấu chân (qua cửa, lên cầu thang).
+- Điều khiển: WASD/mũi tên, Shift chạy, Q/E hoặc kéo để xoay camera, cuộn/nút để zoom; điện thoại có joystick.
+- Kỹ thuật đáng nhớ: tường nằm giữa camera và người chơi tự mờ (kiểu The Sims) để thấy cả phòng; mesh tĩnh được gộp theo vật liệu (`StaticMerge`) để giảm draw call từ ~1.800 xuống ~250–450. Bỏ `@react-three/drei` vì `Html` của nó lỗi unmount với React 19 StrictMode (mất bảng tên) — bảng tên giờ là thẻ DOM tự chiếu toạ độ.
+
 ## Ghi chú vận hành
 
 - **1 database Neon dùng chung** cho cả local dev và production — dữ liệu là thật (2 người dùng thật: "Tuấn" và tên hiện tại của người còn lại), không phải dữ liệu test. Bất kỳ session nào làm việc tiếp cũng phải cẩn thận không xóa/ghi đè dữ liệu thật khi test.
