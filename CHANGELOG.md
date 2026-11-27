@@ -86,6 +86,11 @@ Thứ tự các lần sửa (mỗi lần lộ ra thêm 1 lớp bug):
 - **Ngói xanh biển** cho mái nhà, mái tháp, chòi trà, gara.
 - **2 chú chó đổi giống**: Mochi là Golden Retriever, Bông là Alaskan Malamute.
 
+## 12. Nhà 3D — 2 phòng làm việc cạnh nhau
+
+- Phòng làm việc của Anh dời sang ngay cạnh phòng của Em (tầng 2), có **cửa thông** giữa 2 phòng; phòng ngủ xanh dời sang chỗ cũ của phòng Anh.
+- Mỗi phòng làm việc có **1 giường đơn nhỏ** nằm nghỉ được (hồng cho Em, xám xanh cho Anh). Bật "Đi cùng nhau" thì người kia nằm/ngồi ở giường/bàn phòng bên cạnh.
+
 ## Ghi chú vận hành
 
 - **1 database Neon dùng chung** cho cả local dev và production — dữ liệu là thật (2 người dùng thật: "Tuấn" và tên hiện tại của người còn lại), không phải dữ liệu test. Bất kỳ session nào làm việc tiếp cũng phải cẩn thận không xóa/ghi đè dữ liệu thật khi test.

@@ -37,10 +37,10 @@ export const ROOMS: Room[] = [
   { id: "sanh-2", floor: 1, name: "Sảnh tầng 2", emoji: "🪴", x0: 4, x1: 16, z0: -10, z1: -2, wall: "#f6efe6", floorColor: "#c9a27a" },
   { id: "hanh-lang", floor: 1, name: "Hành lang ảnh kỷ niệm", emoji: "🖼️", x0: -16, x1: 16, z0: -2, z1: 1, wall: "#f6efe6", floorColor: "#c9a27a" },
   { id: "lam-viec-nu", floor: 1, name: "Phòng làm việc của Em", emoji: "🌸", x0: -16, x1: -9, z0: 1, z1: 10, wall: "#f9c6d6", floorColor: "#f6dbe3" },
-  { id: "ngu-xanh", floor: 1, name: "Phòng ngủ xanh", emoji: "🌊", x0: -9, x1: -2, z0: 1, z1: 10, wall: "#d7ecf5", floorColor: "#d2c2ad" },
+  { id: "lam-viec-nam", floor: 1, name: "Phòng làm việc của Anh", emoji: "💻", x0: -9, x1: -2, z0: 1, z1: 10, wall: "#dfe5ec", floorColor: "#b7b2aa" },
   { id: "sinh-hoat", floor: 1, name: "Phòng sinh hoạt", emoji: "☕", x0: -2, x1: 4, z0: 1, z1: 10, wall: "#fbefd9", floorColor: "#c49a6c" },
   { id: "thay-do", floor: 1, name: "Phòng thay đồ", emoji: "👗", x0: 4, x1: 10, z0: 1, z1: 10, wall: "#f3e8f7", floorColor: "#e2d2c2" },
-  { id: "lam-viec-nam", floor: 1, name: "Phòng làm việc của Anh", emoji: "💻", x0: 10, x1: 16, z0: 1, z1: 10, wall: "#dfe5ec", floorColor: "#b7b2aa" },
+  { id: "ngu-xanh", floor: 1, name: "Phòng ngủ xanh", emoji: "🌊", x0: 10, x1: 16, z0: 1, z1: 10, wall: "#d7ecf5", floorColor: "#d2c2ad" },
 ];
 
 // Ban công lớn tầng 2, nhô ra phía nam trên mái hiên cửa chính.
@@ -102,7 +102,7 @@ export const WALLS: Wall[] = [
   ...wallZ(1, 4, -10, -2), // phòng tắm | sảnh tầng 2
   ...wallX(1, -2, -16, 4, [[-10, -8.6], [0, 1.4]]), // phòng ngủ + phòng tắm | hành lang
   ...wallX(1, 1, -16, 16, [[-13, -11.6], [-6, -4.6], [-1.5, 3], [6.3, 7.7], [12.3, 13.7]]), // hành lang | các phòng phía nam
-  ...wallZ(1, -9, 1, 10),
+  ...wallZ(1, -9, 1, 10, [[5, 6.4]]), // phòng làm việc Em | phòng làm việc Anh (cửa thông nhau)
   ...wallZ(1, -2, 1, 10),
   ...wallZ(1, 4, 1, 10),
   ...wallZ(1, 10, 1, 10),
@@ -236,12 +236,14 @@ export const FURNITURE_BLOCKS: Record<Floor, Rect[]> = {
     { x0: -3, x1: -2.3, z0: -3.4, z1: -2.6 },
     // Sảnh tầng 2
     { x0: 6, x1: 8.4, z0: -10, z1: -9.4 },
-    // Phòng làm việc Em
+    // Phòng làm việc Em: bàn, giường đơn, kệ sách
     { x0: -14, x1: -11, z0: 9, z1: 10 },
-    { x0: -15.9, x1: -15.3, z0: 3, z1: 7 },
-    // Phòng ngủ xanh
-    { x0: -7.5, x1: -3.5, z0: 5.6, z1: 10 },
-    { x0: -9, x1: -8.3, z0: 2, z1: 4.5 },
+    { x0: -16, x1: -14.3, z0: 1, z1: 3.45 },
+    { x0: -15.9, x1: -15.3, z0: 4.5, z1: 7.5 },
+    // Phòng làm việc Anh (ngay cạnh, thông cửa với phòng Em): bàn, giường đơn, kệ sách
+    { x0: -7, x1: -4, z0: 9, z1: 10 },
+    { x0: -3.7, x1: -2, z0: 1, z1: 3.45 },
+    { x0: -2.7, x1: -2, z0: 4.5, z1: 7.5 },
     // Phòng sinh hoạt
     { x0: -2, x1: -1, z0: 3, z1: 7 },
     { x0: 0.2, x1: 1.4, z0: 4.2, z1: 5.4 },
@@ -249,9 +251,9 @@ export const FURNITURE_BLOCKS: Record<Floor, Rect[]> = {
     { x0: 4.1, x1: 4.7, z0: 2, z1: 9 },
     { x0: 9.3, x1: 9.9, z0: 2, z1: 9 },
     { x0: 6, x1: 8, z0: 4.5, z1: 6.5 },
-    // Phòng làm việc Anh
-    { x0: 11.5, x1: 14.5, z0: 9, z1: 10 },
-    { x0: 15.3, x1: 16, z0: 3, z1: 7 },
+    // Phòng ngủ xanh
+    { x0: 11, x1: 15, z0: 5.6, z1: 10 },
+    { x0: 10, x1: 10.7, z0: 2, z1: 4.5 },
     // Ban công: bàn ăn + ghế, ghế ngắm pháo hoa, bếp nướng
     { x0: -6.4, x1: -0.6, z0: 11.4, z1: 14.4 },
     { x0: 3, x1: 7.5, z0: 13, z1: 15.2 },
@@ -423,16 +425,19 @@ export const SPOTS: Spot[] = [
   spot("giuong-1", "lie", "🛏️ Nằm giường", 1, [-12.1, -6.5], [-10.4, -7.9, BED_Y, 0], "giuong-2"),
   spot("giuong-2", "lie", "🛏️ Nằm giường", 1, [-6.9, -6.5], [-8.6, -7.9, BED_Y, 0], "giuong-1"),
   // Phòng ngủ xanh: đầu giường ở tường nam
-  spot("giuong-x1", "lie", "🛏️ Nằm giường", 1, [-8.1, 6.5], [-6.4, 8.1, BED_Y, N], "giuong-x2"),
-  spot("giuong-x2", "lie", "🛏️ Nằm giường", 1, [-2.9, 6.5], [-4.6, 8.1, BED_Y, N], "giuong-x1"),
+  spot("giuong-x1", "lie", "🛏️ Nằm giường", 1, [10.5, 6.5], [12.1, 8.1, BED_Y, N], "giuong-x2"),
+  spot("giuong-x2", "lie", "🛏️ Nằm giường", 1, [15.5, 6.5], [13.9, 8.1, BED_Y, N], "giuong-x1"),
+  // Giường đơn trong 2 phòng làm việc (đầu giường ở tường bắc)
+  spot("giuong-em", "lie", "😴 Nằm nghỉ một chút", 1, [-13.6, 2.4], [-15.15, 2.85, BED_Y, 0], "giuong-anh"),
+  spot("giuong-anh", "lie", "😴 Nằm nghỉ một chút", 1, [-4.4, 2.4], [-2.95, 2.85, BED_Y, 0], "giuong-em"),
   // Phòng ngủ khách: đầu giường ở tường tây
   spot("giuong-k1", "lie", "🛏️ Nằm giường", 0, [-11.6, 3.9], [-14, 5.4, BED_Y, E], "giuong-k2"),
   spot("giuong-k2", "lie", "🛏️ Nằm giường", 0, [-11.6, 6.9], [-14, 6.6, BED_Y, E], "giuong-k1"),
   // Bồn tắm (đầu về phía tây)
   spot("bon-tam", "lie", "🛁 Ngâm bồn tắm", 1, [-1.2, -7.6], [-0.3, -9.15, 0.35, E]),
   // Bàn làm việc
-  spot("ban-em", "sit", "💻 Ngồi làm việc", 1, [-12.5, 7.6], [-12.5, 8.5, CHAIR_Y, 0]),
-  spot("ban-anh", "sit", "💻 Ngồi làm việc", 1, [13, 7.6], [13, 8.5, CHAIR_Y, 0]),
+  spot("ban-em", "sit", "💻 Ngồi làm việc", 1, [-12.5, 7.6], [-12.5, 8.5, CHAIR_Y, 0], "ban-anh"),
+  spot("ban-anh", "sit", "💻 Ngồi làm việc", 1, [-5.5, 7.6], [-5.5, 8.5, CHAIR_Y, 0], "ban-em"),
   // Phòng sinh hoạt
   spot("sofa-s1", "sit", "🛋️ Ngồi sofa", 1, [-0.3, 4.3], [-1.35, 4.3, SOFA_Y, E], "sofa-s2"),
   spot("sofa-s2", "sit", "🛋️ Ngồi sofa", 1, [-0.3, 5.7], [-1.35, 5.7, SOFA_Y, E], "sofa-s1"),

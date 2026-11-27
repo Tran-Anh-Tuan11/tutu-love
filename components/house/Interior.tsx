@@ -212,7 +212,8 @@ function Nightstand({ p }: { p: V3 }) {
 }
 
 // Giường đôi. head: phía đầu giường ("n" bắc, "s" nam, "w" tây).
-function Bed({ x, z, head, frame, duvet, headboard }: { x: [number, number]; z: [number, number]; head: "n" | "s" | "w"; frame: string; duvet: string; headboard: string }) {
+// single = giường đơn (1 gối ở giữa).
+function Bed({ x, z, head, frame, duvet, headboard, single }: { x: [number, number]; z: [number, number]; head: "n" | "s" | "w"; frame: string; duvet: string; headboard: string; single?: boolean }) {
   const isW = head === "w";
   const along: [number, number] = isW ? x : z;
   const across: [number, number] = isW ? z : x;
@@ -232,7 +233,7 @@ function Bed({ x, z, head, frame, duvet, headboard }: { x: [number, number]; z: 
       {box(sorted(duvetFrom, duvetTo), [across[0] + 0.05, across[1] - 0.05], [0.6, 0.68], duvet)}
       {box(sorted(duvetFrom - dir * 0.2, duvetFrom), [across[0] + 0.04, across[1] - 0.04], [0.6, 0.69], "#ffffff")}
       {box(sorted(headAt - dir * 0.02, headAt + dir * 0.22), [across[0] - 0.1, across[1] + 0.1], [0, 1.5], headboard)}
-      {[0.28, 0.72].map((k) => {
+      {(single ? [0.5] : [0.28, 0.72]).map((k) => {
         const c = across[0] + (across[1] - across[0]) * k;
         return isW ? (
           <Sph key={k} p={[pillowAt, 0.72, c]} rad={0.42} sc={[0.8, 0.4, 1.6]} c="#ffffff" />
@@ -751,12 +752,16 @@ function Hall1() {
   );
 }
 
+// Phòng làm việc của Em (x -16..-9) và của Anh (x -9..-2) nằm cạnh nhau, thông cửa ở tường x = -9.
 function HerOffice() {
   const screen = useTexture("her-laptop", () => screenTexture(["♡", "Em làm việc nè"], "#ffafcc", "#ffc8dd"));
   return (
     <group>
-      <Cyl p={[-12.5, 0.01, 5.5]} rad={2} h={0.02} c="#ffb3c9" shadow={false} />
-      <Cyl p={[-12.5, 0.02, 5.5]} rad={1.7} h={0.01} c="#ffd1dc" shadow={false} />
+      <Cyl p={[-12.5, 0.01, 5.8]} rad={2} h={0.02} c="#ffb3c9" shadow={false} />
+      <Cyl p={[-12.5, 0.02, 5.8]} rad={1.7} h={0.01} c="#ffd1dc" shadow={false} />
+      {/* Giường đơn nhỏ màu hồng để nghỉ trưa */}
+      <Bed x={[-15.95, -14.35]} z={[1.15, 3.4]} head="n" frame="#ffffff" duvet="#ffb3c9" headboard="#ff9ebb" single />
+      <Heart p={[-15.15, 0.82, 1.95]} r={[-0.35, 0, 0]} size={0.3} c="#ff5c8a" />
       {/* Bàn làm việc trắng-hồng */}
       <BX x={[-14, -11]} y={[0.72, 0.78]} z={[9, 9.9]} c="#ffffff" />
       <BX x={[-13.95, -13.1]} y={[0, 0.72]} z={[9.05, 9.85]} c="#ffb3c9" />
@@ -777,7 +782,7 @@ function HerOffice() {
         <Sph key={i} p={[-11.4 + Math.cos(i * 2.1) * 0.07, 1.06, 9.5 + Math.sin(i * 2.1) * 0.07]} rad={0.06} c="#ff6b9a" />
       ))}
       <DeskChair p={[-12.5, 0, 8.5]} seat="#ff9ebb" back="#ff9ebb" />
-      <Shelf x={[-15.9, -15.3]} z={[3, 7]} h={2} c="#ffc2d4" books={["#ffffff", "#ff8fb1", "#cdb4db", "#ffd6e0", "#bde0fe"]} axis="z" />
+      <Shelf x={[-15.9, -15.3]} z={[4.5, 7.5]} h={2} c="#ffc2d4" books={["#ffffff", "#ff8fb1", "#cdb4db", "#ffd6e0", "#bde0fe"]} axis="z" />
       {/* Thỏ bông */}
       <group position={[-15.2, 0, 8.8]}>
         <Sph p={[0, 0.22, 0]} rad={0.22} c="#ffffff" />
@@ -786,11 +791,59 @@ function HerOffice() {
         <Sph p={[0.07, 0.8, 0]} rad={0.05} sc={[1, 3, 0.8]} c="#ffffff" />
         <Sph p={[0, 0.5, 0.16]} rad={0.025} c="#ff8fb1" />
       </group>
-      <Sph p={[-10, 0.3, 3]} rad={0.55} sc={[1, 0.6, 1]} c="#ff9ebb" />
-      <Heart p={[-9.13, 1.9, 5.5]} r={[0, -Math.PI / 2, 0]} size={1} c="#ff6b9a" />
-      <Heart p={[-9.13, 2.4, 4.3]} r={[0, -Math.PI / 2, 0]} size={0.45} c="#ffffff" />
-      <Heart p={[-9.13, 1.4, 6.8]} r={[0, -Math.PI / 2, 0]} size={0.4} c="#ffb3c9" />
+      <Sph p={[-10, 0.3, 8.6]} rad={0.55} sc={[1, 0.6, 1]} c="#ff9ebb" />
+      {/* Tim trang trí hai bên cửa thông sang phòng Anh */}
+      <Heart p={[-9.13, 1.9, 3.3]} r={[0, -Math.PI / 2, 0]} size={0.8} c="#ff6b9a" />
+      <Heart p={[-9.13, 1.9, 8]} r={[0, -Math.PI / 2, 0]} size={0.6} c="#ffb3c9" />
+      <Heart p={[-9.13, 2.65, 5.7]} r={[0, -Math.PI / 2, 0]} size={0.35} c="#ffffff" />
       <Plant p={[-9.6, 0, 1.6]} s={0.8} flower="#ff8fb1" />
+    </group>
+  );
+}
+
+function HisOffice() {
+  const screen = useTexture("his-monitor", () => screenTexture(["</>", "Anh code nè"], "#1d3557", "#457b9d"));
+  return (
+    <group>
+      <Rug x={[-7.5, -3.5]} z={[4, 7.5]} c="#9aa3ad" c2="#b3bac2" />
+      {/* Giường đơn nhỏ màu xám xanh */}
+      <Bed x={[-3.6, -2.2]} z={[1.15, 3.4]} head="n" frame="#2b2b33" duvet="#8fa9c4" headboard="#4a5a6e" single />
+      {/* Bàn làm việc gỗ tối + 2 màn hình */}
+      <BX x={[-7, -4]} y={[0.72, 0.78]} z={[9, 9.9]} c="#8b6f4e" rough={0.5} />
+      {[-6.95, -4.05].map((x) => (
+        <BX key={x} x={[x - 0.05, x + 0.05]} y={[0, 0.72]} z={[9.05, 9.85]} c="#2b2b2b" />
+      ))}
+      {[-6.1, -4.9].map((x, i) => (
+        <group key={x} position={[x, 0.78, 9.6]} rotation={[0, Math.PI + (i ? 0.15 : -0.15), 0]}>
+          <Cyl p={[0, 0.15, 0]} rad={0.03} h={0.3} c="#222" />
+          <B p={[0, 0.5, 0]} s={[1.0, 0.6, 0.04]} c="#111" />
+          <mesh position={[0, 0.5, 0.021]}>
+            <planeGeometry args={[0.94, 0.54]} />
+            <meshBasicMaterial map={screen} toneMapped={false} />
+          </mesh>
+        </group>
+      ))}
+      <BX x={[-5.9, -5.1]} y={[0.78, 0.8]} z={[9.1, 9.35]} c="#333" />
+      <Cyl p={[-6.6, 0.84, 9.3]} rad={0.05} h={0.1} c="#4a90e2" />
+      <DeskChair p={[-5.5, 0, 8.5]} seat="#1d1d24" back="#1d1d24" />
+      <BX x={[-5.62, -5.38]} y={[0.6, 1.05]} z={[8.11, 8.13]} c="#4a90e2" />
+      <Shelf x={[-2.7, -2.1]} z={[4.5, 7.5]} h={2} c="#8d99a6" books={["#1d3557", "#457b9d", "#e9ecef", "#343a40", "#a8dadc"]} axis="z" />
+      <Cyl p={[-2.4, 2.15, 6]} rad={0.12} top={1.5} h={0.3} c="#e8c45a" metal={0.7} rough={0.3} />
+      {/* Bảng trắng trên tường giáp phòng Em */}
+      <group position={[-8.86, 1.6, 2.8]} rotation={[0, Math.PI / 2, 0]}>
+        <B p={[0, 0, 0]} s={[2.2, 1.2, 0.04]} c="#9aa3ad" />
+        <B p={[0, 0, 0.025]} s={[2.05, 1.05, 0.01]} c="#ffffff" />
+        <B p={[-0.4, 0.2, 0.035]} s={[1, 0.04, 0.005]} c="#4a90e2" />
+        <B p={[-0.2, 0, 0.035]} s={[1.4, 0.04, 0.005]} c="#333" />
+        <Heart p={[0.7, -0.2, 0.04]} size={0.25} c="#ff6b9a" />
+      </group>
+      {/* Guitar dựng tường */}
+      <group position={[-8.4, 0, 9.5]} rotation={[0.15, 0, 0]}>
+        <Sph p={[0, 0.35, 0]} rad={0.28} sc={[1, 1.2, 0.35]} c="#c47c3c" />
+        <Cyl p={[0, 0.38, 0.1]} rad={0.07} h={0.02} r={[Math.PI / 2, 0, 0]} c="#2b1a10" />
+        <BX x={[-0.04, 0.04]} y={[0.6, 1.4]} z={[-0.02, 0.03]} c="#5a3a22" />
+      </group>
+      <Plant p={[-2.6, 0, 9.3]} s={0.8} />
     </group>
   );
 }
@@ -798,21 +851,21 @@ function HerOffice() {
 function BlueRoom() {
   return (
     <group>
-      <Rug x={[-7.5, -3.5]} z={[2.8, 5.6]} c="#bcdcef" c2="#dbeef8" />
-      <Bed x={[-7.5, -3.5]} z={[5.6, 9.75]} head="s" frame="#ffffff" duvet="#9cc9e8" headboard="#7fb3d9" />
-      <Nightstand p={[-8.2, 0, 9.5]} />
-      <Nightstand p={[-2.8, 0, 9.5]} />
-      <BX x={[-8.9, -8.3]} y={[0, 2.2]} z={[2, 4.5]} c="#f4f8fb" />
+      <Rug x={[11, 15]} z={[2.8, 5.6]} c="#bcdcef" c2="#dbeef8" />
+      <Bed x={[11, 15]} z={[5.6, 9.75]} head="s" frame="#ffffff" duvet="#9cc9e8" headboard="#7fb3d9" />
+      <Nightstand p={[10.5, 0, 9.5]} />
+      <Nightstand p={[15.5, 0, 9.5]} />
+      <BX x={[10.1, 10.7]} y={[0, 2.2]} z={[2, 4.5]} c="#f4f8fb" />
       {[3.1, 3.4].map((z) => (
-        <BX key={z} x={[-8.3, -8.26]} y={[1.0, 1.4]} z={[z - 0.02, z + 0.02]} c="#c9a66b" metal={0.6} />
+        <BX key={z} x={[10.7, 10.74]} y={[1.0, 1.4]} z={[z - 0.02, z + 0.02]} c="#c9a66b" metal={0.6} />
       ))}
       {/* Cá voi bông */}
-      <group position={[-4, 0.72, 6.6]}>
+      <group position={[14, 0.72, 6.6]}>
         <Sph p={[0, 0, 0]} rad={0.28} sc={[1.4, 0.8, 1]} c="#7fb3d9" />
         <Sph p={[0.04, -0.06, 0.15]} rad={0.2} sc={[1.3, 0.5, 0.6]} c="#ffffff" />
         <Cyl p={[-0.42, 0.08, 0]} rad={0.1} top={0} h={0.2} c="#7fb3d9" r={[0, 0, 1.2]} />
       </group>
-      <Plant p={[-2.6, 0, 1.6]} s={0.8} />
+      <Plant p={[15.4, 0, 1.6]} s={0.8} />
     </group>
   );
 }
@@ -886,50 +939,6 @@ function Closet() {
         <Sph p={[0, 0, -0.02]} rad={0.55} sc={[0.85, 1.8, 0.05]} c="#e8f4ff" metal={0.9} rough={0.05} glow="#ffffff" glowI={0.2} />
       </group>
       <Cyl p={[7, 0.22, 7.8]} rad={0.35} h={0.44} c="#e0bbe4" />
-    </group>
-  );
-}
-
-function HisOffice() {
-  const screen = useTexture("his-monitor", () => screenTexture(["</>", "Anh code nè"], "#1d3557", "#457b9d"));
-  return (
-    <group>
-      <Rug x={[11, 15]} z={[3.4, 7.4]} c="#9aa3ad" c2="#b3bac2" />
-      <BX x={[11.5, 14.5]} y={[0.72, 0.78]} z={[9, 9.9]} c="#8b6f4e" rough={0.5} />
-      {[11.55, 14.45].map((x) => (
-        <BX key={x} x={[x - 0.05, x + 0.05]} y={[0, 0.72]} z={[9.05, 9.85]} c="#2b2b2b" />
-      ))}
-      {[12.4, 13.6].map((x, i) => (
-        <group key={x} position={[x, 0.78, 9.6]} rotation={[0, Math.PI + (i ? 0.15 : -0.15), 0]}>
-          <Cyl p={[0, 0.15, 0]} rad={0.03} h={0.3} c="#222" />
-          <B p={[0, 0.5, 0]} s={[1.0, 0.6, 0.04]} c="#111" />
-          <mesh position={[0, 0.5, 0.021]}>
-            <planeGeometry args={[0.94, 0.54]} />
-            <meshBasicMaterial map={screen} toneMapped={false} />
-          </mesh>
-        </group>
-      ))}
-      <BX x={[12.6, 13.4]} y={[0.78, 0.8]} z={[9.1, 9.35]} c="#333" />
-      <Cyl p={[11.9, 0.84, 9.3]} rad={0.05} h={0.1} c="#4a90e2" />
-      <DeskChair p={[13, 0, 8.5]} seat="#1d1d24" back="#1d1d24" />
-      <BX x={[12.88, 13.12]} y={[0.6, 1.05]} z={[8.11, 8.13]} c="#4a90e2" />
-      <Shelf x={[15.3, 15.9]} z={[3, 7]} h={2} c="#8d99a6" books={["#1d3557", "#457b9d", "#e9ecef", "#343a40", "#a8dadc"]} axis="z" />
-      <Cyl p={[15.6, 2.15, 5]} rad={0.12} top={1.5} h={0.3} c="#e8c45a" metal={0.7} rough={0.3} />
-      {/* Bảng trắng trên tường tây */}
-      <group position={[10.14, 1.6, 5]} rotation={[0, Math.PI / 2, 0]}>
-        <B p={[0, 0, 0]} s={[2.4, 1.3, 0.04]} c="#9aa3ad" />
-        <B p={[0, 0, 0.025]} s={[2.25, 1.15, 0.01]} c="#ffffff" />
-        <B p={[-0.4, 0.2, 0.035]} s={[1, 0.04, 0.005]} c="#4a90e2" />
-        <B p={[-0.2, 0, 0.035]} s={[1.4, 0.04, 0.005]} c="#333" />
-        <Heart p={[0.75, -0.2, 0.04]} size={0.25} c="#ff6b9a" />
-      </group>
-      {/* Guitar dựng tường */}
-      <group position={[10.6, 0, 9.5]} rotation={[0.15, 0, 0]}>
-        <Sph p={[0, 0.35, 0]} rad={0.28} sc={[1, 1.2, 0.35]} c="#c47c3c" />
-        <Cyl p={[0, 0.38, 0.1]} rad={0.07} h={0.02} r={[Math.PI / 2, 0, 0]} c="#2b1a10" />
-        <BX x={[-0.04, 0.04]} y={[0.6, 1.4]} z={[-0.02, 0.03]} c="#5a3a22" />
-      </group>
-      <Plant p={[15.4, 0, 1.6]} s={0.9} />
     </group>
   );
 }
