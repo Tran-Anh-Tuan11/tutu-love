@@ -68,14 +68,18 @@ export default function Character({ kind, body }: { kind: "nam" | "nu"; body: Bo
     g.position.set(px, py, pz);
     let diff = b.rot - g.rotation.y;
     diff = Math.atan2(Math.sin(diff), Math.cos(diff));
-    g.rotation.y += act ? diff : diff * Math.min(1, dt * 12);
+    // Cầm mic / bình tưới vẫn đi lại được như bình thường.
+    const roam = act === "sing" || act === "water";
+    const fixed = !!act && !roam;
+    g.rotation.y += fixed ? diff : diff * Math.min(1, dt * 12);
 
     const seated = act === "sit" || act === "tea" || act === "swing" || act === "drive";
     const lying = act === "lie";
-    if (shadow.current) shadow.current.visible = !act;
+    if (shadow.current) shadow.current.visible = !fixed;
 
     phase.current += dt * (4 + b.speed * 8);
-    const amp = act ? 0 : b.speed;
+    const amp = fixed ? 0 : b.speed;
+    const walking = amp > 0.05;
     const sw = Math.sin(phase.current) * 0.7 * amp;
 
     let legRot = sw;
@@ -93,7 +97,7 @@ export default function Character({ kind, body }: { kind: "nam" | "nu"; body: Bo
     }
     if (act === "sing") {
       armRRot = -2.05 + Math.sin(t * 3) * 0.08;
-      armLRot = -0.3 + Math.sin(t * 2.2) * 0.4;
+      if (!walking) armLRot = -0.3 + Math.sin(t * 2.2) * 0.4;
     }
     if (act === "water") {
       armRRot = -1.15 + Math.sin(t * 2) * 0.08;
@@ -109,9 +113,9 @@ export default function Character({ kind, body }: { kind: "nam" | "nu"; body: Bo
         inner.current.position.set(0, 0.05 + Math.sin(t * 1.2) * 0.008, 0);
       } else {
         inner.current.rotation.set(0, 0, 0);
-        let y = amp > 0.05 ? Math.abs(Math.sin(phase.current)) * 0.06 : Math.sin(t * 2) * 0.012;
-        let z = amp > 0.05 || act ? 0 : Math.sin(t * 1.3) * 0.03;
-        if (act === "sing") {
+        let y = walking ? Math.abs(Math.sin(phase.current)) * 0.06 : Math.sin(t * 2) * 0.012;
+        let z = walking || act ? 0 : Math.sin(t * 1.3) * 0.03;
+        if (act === "sing" && !walking) {
           y = Math.abs(Math.sin(t * 4)) * 0.05;
           z = Math.sin(t * 2) * 0.08;
         }

@@ -150,6 +150,44 @@ export const POND = { x: -22, z: -18, r: 3 };
 export const GARAGE: Rect = { x0: 22, x1: 32, z0: -6, z1: 6 };
 export const GARAGE_DOOR = { x0: 23.5, x1: 30.5 };
 export const CAR = { x: 27, z: -0.5 };
+// Nửa bề ngang / nửa chiều dài thân xe (khung va chạm).
+export const CAR_HALF = { w: 1.1, l: 2.2 };
+// Xe chạy được nên vị trí nằm ở Game, không phải hằng số: h = hướng (0 = đầu xe quay về nam, +z),
+// v = tốc độ (m/s), roll = góc lăn bánh xe để vẽ.
+export type CarPose = { x: number; z: number; h: number; v: number; roll: number };
+
+// Đổi toạ độ cục bộ của xe (lx ngang thân xe, lz dọc thân xe) ra toạ độ thế giới.
+export function carToWorld(car: CarPose, lx: number, lz: number): [number, number] {
+  const s = Math.sin(car.h);
+  const c = Math.cos(car.h);
+  return [car.x + lx * c + lz * s, car.z - lx * s + lz * c];
+}
+
+// Đẩy hình tròn (x, z, bán kính r) ra khỏi thân xe đang đỗ/chạy ở bất kỳ hướng nào.
+export function pushOutOfCar(car: CarPose, x: number, z: number, r: number): [number, number] {
+  const s = Math.sin(car.h);
+  const c = Math.cos(car.h);
+  const dx = x - car.x;
+  const dz = z - car.z;
+  // Đổi sang hệ toạ độ của xe.
+  let lx = dx * c - dz * s;
+  let lz = dx * s + dz * c;
+  const { w, l } = CAR_HALF;
+  if (Math.abs(lx) > w + r || Math.abs(lz) > l + r) return [x, z];
+  const cx = Math.max(-w, Math.min(lx, w));
+  const cz = Math.max(-l, Math.min(lz, l));
+  const ex = lx - cx;
+  const ez = lz - cz;
+  const d2 = ex * ex + ez * ez;
+  if (d2 >= r * r) return [x, z];
+  if (d2 > 1e-8) {
+    const d = Math.sqrt(d2);
+    lx = cx + (ex / d) * r;
+    lz = cz + (ez / d) * r;
+  } else if (w - Math.abs(lx) < l - Math.abs(lz)) lx = Math.sign(lx || 1) * (w + r);
+  else lz = Math.sign(lz || 1) * (l + r);
+  return carToWorld(car, lx, lz);
+}
 export const PORCH_COLUMNS: [number, number][] = [
   [-7.6, 15.6],
   [-2.6, 15.6],
@@ -278,7 +316,6 @@ function buildBoxes(floor: Floor, stairs: boolean): Rect[] {
   const list: Rect[] = [...WALLS.filter((w) => w.floor === floor), ...RAILS.filter((r) => r.floor === floor), ...FURNITURE_BLOCKS[floor]];
   if (floor === 0) {
     list.push(...GARDEN_BEDS, ...garageWalls());
-    list.push({ x0: CAR.x - 1.1, x1: CAR.x + 1.1, z0: CAR.z - 2.2, z1: CAR.z + 2.2 });
     for (const [tx, tz] of TOWERS) list.push(sq(tx, tz, TOWER_R * 0.8));
     for (const [tx, tz] of TREES) list.push(sq(tx, tz, 0.4));
     for (const [cx, cz] of PORCH_COLUMNS) list.push(sq(cx, cz, 0.3));
@@ -451,14 +488,29 @@ export const SPOTS: Spot[] = [
   spot("xich-du-2", "swing", "🌿 Ngồi xích đu", 0, [SWING.x + 0.5, SWING.z + 1.2], [SWING.x + 0.5, SWING.z, 0.06, 0], "xich-du-1"),
   spot("tra-1", "tea", "🍵 Ngồi uống trà", 0, [GAZEBO.x - 1, GAZEBO.z + 1.6], [GAZEBO.x - 1.25, GAZEBO.z, 0.24, E], "tra-2"),
   spot("tra-2", "tea", "🍵 Ngồi uống trà", 0, [GAZEBO.x + 1, GAZEBO.z + 1.6], [GAZEBO.x + 1.25, GAZEBO.z, 0.24, W], "tra-1"),
-  spot("xe", "drive", "🚗 Ngồi vào xe", 0, [CAR.x - 1.9, CAR.z - 0.4], [CAR.x - 0.42, CAR.z - 0.3, 0.02, 0], "xe-2"),
-  spot("xe-2", "drive", "🚗 Ngồi vào xe", 0, [CAR.x + 1.9, CAR.z - 0.4], [CAR.x + 0.42, CAR.z - 0.3, 0.02, 0], "xe"),
+  spot("xe", "drive", "🚗 Lái xe", 0, [CAR.x - 1.9, CAR.z - 0.4], [CAR.x - 0.42, CAR.z - 0.3, 0.02, 0], "xe-2"),
+  spot("xe-2", "drive", "🚗 Ngồi ghế phụ", 0, [CAR.x + 1.9, CAR.z - 0.4], [CAR.x + 0.42, CAR.z - 0.3, 0.02, 0], "xe"),
   ...GARDEN_BEDS.map((b, i) =>
     spot(`tuoi-${i}`, "water", "🚿 Tưới rau", 0, [(b.x0 + b.x1) / 2, b.z1 + 0.7], [(b.x0 + b.x1) / 2, b.z1 + 0.7, 0, N])
   ),
 ];
 
 export const SPOT_BY_ID = new Map(SPOTS.map((s) => [s.id, s]));
+
+export function spotKind(id: string | null): SpotKind | null {
+  return id ? (SPOT_BY_ID.get(id)?.kind ?? null) : null;
+}
+
+// Hoạt động "mang theo được": vừa cầm mic / bình tưới vừa đi lại.
+export function roams(id: string | null): boolean {
+  const k = spotKind(id);
+  return k === "sing" || k === "water";
+}
+
+// Hoạt động chỉ dừng khi bấm F lần nữa (bấm đi không làm dừng): lái/ngồi xe, hát, tưới.
+export function sticky(id: string | null): boolean {
+  return roams(id) || spotKind(id) === "drive";
+}
 
 // ---------- Khung ảnh kỷ niệm treo tường ----------
 // p: tâm khung (y tính từ sàn tầng), ry: hướng mặt ảnh, w/h: kích thước ảnh.

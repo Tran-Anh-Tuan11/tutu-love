@@ -28,6 +28,7 @@ import {
   TOWER_R,
   TREES,
   YARD,
+  type CarPose,
 } from "./layout";
 import { WINDOWS, windowPose } from "./windows";
 
@@ -440,7 +441,6 @@ function Garage() {
       ))}
       <Cyl p={[x1 - 0.6, 0.35, z0 + 1]} rad={0.35} h={0.25} c="#222" r={[0, 0, Math.PI / 2]} />
       <Heart p={[(x0 + x1) / 2, 2.2, z0 + 0.17]} size={0.8} c="#ff8fb1" />
-      <Car />
     </group>
   );
 }
@@ -456,9 +456,18 @@ export function GarageRoof() {
   );
 }
 
-function Car() {
+// Xe chạy được: không gộp lưới, mỗi khung hình đọc vị trí/hướng từ Game.car.
+export function Car({ car }: { car: CarPose }) {
+  const g = useRef<THREE.Group>(null);
+  const wheels = useRef<(THREE.Group | null)[]>([]);
+  useFrame(() => {
+    if (!g.current) return;
+    g.current.position.set(car.x, 0, car.z);
+    g.current.rotation.y = car.h;
+    for (const w of wheels.current) if (w) w.rotation.x = car.roll;
+  });
   return (
-    <group position={[CAR.x, 0, CAR.z]}>
+    <group ref={g} position={[CAR.x, 0, CAR.z]}>
       {/* Thân xe */}
       <BX x={[-1, 1]} y={[0.28, 0.72]} z={[-2.15, 2.15]} c={CAR_PINK} metal={0.5} rough={0.25} />
       <BX x={[-0.95, 0.95]} y={[0.72, 0.82]} z={[0.5, 2.05]} c={CAR_PINK} metal={0.5} rough={0.25} />
@@ -484,10 +493,18 @@ function Car() {
         [1.0, 1.35],
         [-1.0, -1.35],
         [1.0, -1.35],
-      ].map(([x, z]) => (
-        <group key={`${x}|${z}`} position={[x, 0.36, z]}>
+      ].map(([x, z], i) => (
+        <group
+          key={`${x}|${z}`}
+          position={[x, 0.36, z]}
+          ref={(el) => {
+            wheels.current[i] = el;
+          }}
+        >
           <Cyl p={[0, 0, 0]} rad={0.36} h={0.26} c="#1d1d22" r={[0, 0, Math.PI / 2]} />
           <Cyl p={[x > 0 ? 0.13 : -0.13, 0, 0]} rad={0.2} h={0.02} c="#d9d9e0" metal={0.8} rough={0.2} r={[0, 0, Math.PI / 2]} />
+          {/* Nan vành để thấy bánh xe lăn */}
+          <B p={[x > 0 ? 0.14 : -0.14, 0, 0]} s={[0.02, 0.36, 0.06]} c="#9a9aa4" shadow={false} />
         </group>
       ))}
       {/* Đèn trước / sau + cánh gió */}

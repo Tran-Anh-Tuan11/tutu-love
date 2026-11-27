@@ -5,7 +5,7 @@ import { Canvas, useFrame, useThree } from "@react-three/fiber";
 import * as THREE from "three";
 import Character from "./Character";
 import Dogs from "./Dogs";
-import { Balcony, Fountain, GarageRoof, Ground, HouseShell, SwingSeat } from "./Exterior";
+import { Balcony, Car, Fountain, GarageRoof, Ground, HouseShell, SwingSeat } from "./Exterior";
 import { Floor0, Floor1, Stairs } from "./Interior";
 import Photos from "./Photos";
 import Sky from "./Sky";
@@ -29,7 +29,7 @@ function World({
   onPrompt: (p: Prompt | null) => void;
 }) {
   const fade = useMemo(() => new FadeRegistry(), []);
-  const [view, setView] = useState({ inside: false, upper: false });
+  const [view, setView] = useState({ inside: false, upper: false, fp: false });
   const camera = useThree((s) => s.camera);
 
   useFrame((state, rawDt) => {
@@ -39,11 +39,14 @@ function World({
     game.placeLabels(camera, state.size.width, state.size.height);
 
     // Ẩn vỏ lâu đài khi vào nhà; chỉ hiện tầng 2 khi đang ở trên đó (kiểu nhìn cắt ngang).
+    // Góc nhìn thứ nhất thì giữ nguyên vỏ nhà + tầng trên để có trần nhà, mái nhà như thật.
     const inside = game.inside();
     const upper = game.upperVisible();
-    if (inside !== view.inside || upper !== view.upper) setView({ inside, upper });
+    const fp = game.firstPerson;
+    if (inside !== view.inside || upper !== view.upper || fp !== view.fp) setView({ inside, upper, fp });
 
-    fade.update(camera.position, game.head(), dt, inside);
+    // Góc nhìn thứ nhất: không cắt/mờ tường phía trước mặt.
+    fade.update(camera.position, game.head(), dt, inside && !fp);
 
     const loc = game.locationChange();
     if (loc) onLocation(loc);
@@ -61,10 +64,11 @@ function World({
         <Ground />
       </StaticMerge>
       <GarageRoof />
+      <Car car={game.car} />
       <Fountain />
       <SwingSeat />
       <Balcony sign={`Nhà của ${names.nam} & ${names.nu}`} />
-      <group visible={!view.inside}>
+      <group visible={!view.inside || view.fp}>
         <StaticMerge>
           <HouseShell />
         </StaticMerge>
@@ -81,7 +85,7 @@ function World({
           <Stairs />
         </StaticMerge>
       </group>
-      <group visible={view.upper}>
+      <group visible={view.upper || (view.inside && view.fp)}>
         <StaticMerge>
           <Floor1 />
         </StaticMerge>
@@ -200,6 +204,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
   const [partnerLoc, setPartnerLoc] = useState<string | null>(null);
   const [skyMode, setSkyMode] = useState<SkyMode>("auto");
   const [together, setTogether] = useState(false);
+  const other: Role = (myRole ?? "nam") === "nam" ? "nu" : "nam";
 
   // Mỗi nhân vật di chuyển riêng: đổi người điều khiển thì người kia đứng yên tại chỗ.
   const switchCharacter = useCallback(() => {
@@ -209,20 +214,38 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
     setControlled(next);
   }, [game]);
 
-  // Chế độ chung: người kia đi theo + ngồi/nằm cùng.
+  // Chế độ chung. Người kia chưa online: người kia đi theo + ngồi/nằm cùng mình.
+  // Đang online: mình đi theo người kia (bấm đi là tự thôi theo).
   const toggleTogether = useCallback(() => {
     const on = !game.together;
     game.setTogether(on);
     setTogether(on);
-    setToast(on ? "👫 Đi cùng nhau" : "🚶 Mỗi người đi riêng");
+    if (game.partnerOnline) setToast(on ? `🤝 Đang đi theo ${names[other]}` : "🚶 Tự đi");
+    else setToast(on ? "👫 Đi cùng nhau" : "🚶 Mỗi người đi riêng");
+  }, [game, names, other]);
+
+  useEffect(() => {
+    game.listenTogether((on) => {
+      setTogether(on);
+      if (!on) setToast("🚶 Đã thôi đi theo");
+    });
+    return () => game.listenTogether(undefined);
+  }, [game]);
+
+  // Góc nhìn thứ nhất (nhìn bằng mắt nhân vật) ↔ góc nhìn thứ ba.
+  const [firstPerson, setFirstPerson] = useState(false);
+  const toggleView = useCallback(() => {
+    const on = !game.firstPerson;
+    game.setFirstPerson(on);
+    setFirstPerson(on);
+    setToast(on ? "👀 Góc nhìn thứ nhất" : "🎥 Góc nhìn thứ ba");
   }, [game]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [full, setFull] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
   const fileInput = useRef<HTMLInputElement>(null);
   const pendingSlot = useRef<string | null>(null);
-  const drag = useRef<{ id: number; x: number } | null>(null);
-  const other: Role = (myRole ?? "nam") === "nam" ? "nu" : "nam";
+  const drag = useRef<{ id: number; x: number; y: number } | null>(null);
 
   // ---------- Ảnh treo tường ----------
   const loadPhotos = useCallback(async () => {
@@ -318,6 +341,9 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
                 game.setControlled(myRole);
                 setControlled(myRole);
               }
+              // "Đi cùng" đổi nghĩa khi online/offline (người kia theo mình ↔ mình theo người kia) → tắt đi cho rõ.
+              game.setTogether(false);
+              setTogether(false);
               setToast(online ? `💞 ${names[other]} vừa vào nhà` : `👋 ${names[other]} đã rời nhà`);
             }
             if (online) {
@@ -383,7 +409,8 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "q") game.rotate(Math.PI / 4);
       if (k === "c" && !e.repeat) switchCharacter();
-      if (k === "t" && !e.repeat && !game.partnerOnline) toggleTogether();
+      if (k === "t" && !e.repeat) toggleTogether();
+      if (k === "v" && !e.repeat) toggleView();
       if (k === "e") game.rotate(-Math.PI / 4);
       if ((k === "f" || k === " " || k === "enter") && !e.repeat) doAct();
       pressed.add(k);
@@ -405,7 +432,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [game, doAct, switchCharacter, toggleTogether]);
+  }, [game, doAct, switchCharacter, toggleTogether, toggleView]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -470,13 +497,16 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
         gl={{ antialias: true }}
         // Kéo chuột / vuốt trên khung hình để xoay camera.
         onPointerDown={(e) => {
-          drag.current = { id: e.pointerId, x: e.clientX };
+          drag.current = { id: e.pointerId, x: e.clientX, y: e.clientY };
         }}
         onPointerMove={(e) => {
           const d = drag.current;
           if (!d || d.id !== e.pointerId) return;
           game.rotate(-(e.clientX - d.x) * 0.006);
+          // Góc nhìn thứ nhất: kéo lên/xuống để ngước lên / cúi xuống.
+          game.tilt(-(e.clientY - d.y) * 0.005);
           d.x = e.clientX;
+          d.y = e.clientY;
         }}
         onPointerUp={() => {
           drag.current = null;
@@ -548,12 +578,27 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
             🎆 Ngắm trời
           </button>
         )}
-        {!partnerOnline && (
+        <button
+          className={`${btn} ${firstPerson ? "!bg-[var(--nu)] !text-white" : ""}`}
+          onClick={toggleView}
+          title="Đổi góc nhìn: thứ nhất (nhìn bằng mắt nhân vật, kéo để nhìn quanh) / thứ ba (phím V)"
+        >
+          {firstPerson ? "👀 Thứ nhất" : "🎥 Thứ ba"}
+        </button>
+        {partnerOnline ? (
+          <button
+            className={`${btn} ${together ? "!bg-[var(--nu)] !text-white" : ""}`}
+            onClick={toggleTogether}
+            title={`Bật: tự đi theo ${names[other]}, ${names[other]} ngồi đâu / lên xe / cầm mic thì mình vào chỗ bên cạnh. Bấm đi là tự thôi theo (phím T)`}
+          >
+            {together ? `🤝 Đang theo ${names[other]}` : `🤝 Đi theo ${names[other]}`}
+          </button>
+        ) : (
           <>
             <button
               className={`${btn} ${together ? "!bg-[var(--nu)] !text-white" : ""}`}
               onClick={toggleTogether}
-              title="Bật: người kia đi theo và ngồi/nằm cùng. Tắt: mỗi người di chuyển riêng (phím T)"
+              title="Bật: người kia đi theo và ngồi/nằm/lên xe cùng. Tắt: mỗi người di chuyển riêng (phím T)"
             >
               {together ? "👫 Đi cùng nhau" : "🚶 Đi riêng"}
             </button>
@@ -600,7 +645,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={onFile} />
 
       <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 hidden md:block rounded-full bg-black/35 text-white text-xs px-3 py-1 whitespace-nowrap">
-        WASD đi · Shift chạy · F tương tác · C đổi người · T đi cùng/riêng · Q/E xoay · cuộn zoom
+        WASD đi/lái xe · Shift chạy · F tương tác/dừng · V góc nhìn · C đổi người · T đi cùng · Q/E xoay · cuộn zoom
       </div>
     </div>
   );
