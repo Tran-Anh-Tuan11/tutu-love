@@ -80,6 +80,12 @@ Thứ tự các lần sửa (mỗi lần lộ ra thêm 1 lớp bug):
 - **Ngoài sân**: đài phun nước có tia nước, chòi uống trà, xích đu 2 chỗ, 2 chú chó (Mochi, Bông) tự đi dạo/chạy theo, vuốt ve được; **gara + xe mui trần màu hồng**; cổng xe riêng.
 - Kiểm tra: mô phỏng đi bộ khắp nhà + thử mọi tương tác (ALL OK); test thật 2 trình duyệt đăng nhập 2 tài khoản trên `/nha` (thấy nhau ngồi sofa, ảnh treo bên này hiện bên kia, rời tab thì bên kia thấy offline).
 
+## 11. Nhà 3D — chỉnh theo góp ý
+
+- **Mỗi nhân vật di chuyển riêng** (mặc định): đổi người điều khiển (🔄 / phím C) thì người kia đứng yên tại chỗ, kể cả đang ngồi/nằm. Nút **👫 Đi cùng nhau** (phím T) bật chế độ chung: người kia đi theo và ngồi/nằm cùng ở chỗ bên cạnh, đứng dậy cùng lúc.
+- **Ngói xanh biển** cho mái nhà, mái tháp, chòi trà, gara.
+- **2 chú chó đổi giống**: Mochi là Golden Retriever, Bông là Alaskan Malamute.
+
 ## Ghi chú vận hành
 
 - **1 database Neon dùng chung** cho cả local dev và production — dữ liệu là thật (2 người dùng thật: "Tuấn" và tên hiện tại của người còn lại), không phải dữ liệu test. Bất kỳ session nào làm việc tiếp cũng phải cẩn thận không xóa/ghi đè dữ liệu thật khi test.

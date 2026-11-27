@@ -32,7 +32,7 @@ import {
 import { WINDOWS, windowPose } from "./windows";
 
 const WHITE = "#fbf8f2";
-const ROOF = "#5a3322";
+const ROOF = "#24558a";
 const TOTAL_H = FLOOR_H * 2 + 0.2;
 const DOOR_X = (FRONT_DOOR.x0 + FRONT_DOOR.x1) / 2;
 
@@ -651,7 +651,7 @@ export function HouseShell() {
       <FadeMesh p={[HOUSE.x1, TOTAL_H / 2, 0]} s={[0.2, TOTAL_H, d]} c={WHITE} />
       <B p={[0, TOTAL_H - 0.05, 0]} s={[w, 0.1, d]} c={WHITE} />
       <B p={[0, FLOOR_H, HOUSE.z1 + 0.12]} s={[w, 0.18, 0.1]} c="#e9e2d6" />
-      {/* Mái hông kim tự tháp, ngói nâu đậm */}
+      {/* Mái hông kim tự tháp, ngói xanh biển */}
       <FadeMesh
         geometry={pyramid}
         map={roofTex}

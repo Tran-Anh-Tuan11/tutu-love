@@ -35,7 +35,7 @@ type Crumb = { x: number; z: number; y: number; floor: Floor; stairs: boolean };
 
 export type Dog = {
   name: string;
-  kind: "corgi" | "poodle";
+  kind: "golden" | "malamute";
   x: number;
   z: number;
   rot: number;
@@ -89,11 +89,15 @@ function angleLerp(cur: number, target: number, rate: number) {
 // nằm ở đây, ngoài React — React chỉ dựng cảnh, vòng lặp useFrame gọi tick().
 export class Game {
   bodies: Record<Role, Body> = { nam: newBody(GATE_X + 0.6, 36), nu: newBody(GATE_X - 0.6, 36.6) };
-  dogs: Dog[] = [newDog("Mochi", "corgi", 6, 22), newDog("Bông", "poodle", -6, 20)];
+  dogs: Dog[] = [newDog("Mochi", "golden", 6, 22), newDog("Bông", "malamute", -6, 20)];
   controlled: Role;
   skyMode: SkyMode = "auto";
   night = 0; // 0 ngày → 1 đêm, Sky cập nhật
-  skyLook = false; // bật tay chế độ ngắm trời (camera ngước lên xem pháo hoa)
+  skyLook = false;
+  // Chế độ chung: người kia (khi chưa online) đi theo + ngồi/nằm cùng. Tắt = mỗi người di chuyển riêng.
+  together = false;
+  // Chỗ người kia đang ngồi cùng mình (để đứng dậy cùng lúc).
+  private pairSpot: string | null = null; // bật tay chế độ ngắm trời (camera ngước lên xem pháo hoa)
   photosFilled = new Set<string>();
   prompt: Prompt | null = null;
   yaw = 0;
@@ -126,6 +130,9 @@ export class Game {
     if (r === this.controlled) return;
     this.controlled = r;
     this.trail = [];
+    this.pairSpot = null;
+    // Nhân vật vừa nhận điều khiển đứng yên (không còn tự đi theo người kia).
+    this.player.speed = 0;
   }
   setKeys(x: number, y: number, run: boolean) {
     this.keys = { x, y, run };
@@ -138,6 +145,11 @@ export class Game {
   }
   zoomBy(f: number) {
     this.zoom = Math.min(2.6, Math.max(0.55, this.zoom * f));
+  }
+  setTogether(on: boolean) {
+    this.together = on;
+    this.trail = [];
+    if (!on) this.pairSpot = null;
   }
   setSkyMode(m: SkyMode) {
     this.skyMode = m;
@@ -194,14 +206,21 @@ export class Game {
     b.floor = s.floor;
   }
 
+  // Người chơi đứng dậy; người kia chỉ đứng dậy theo nếu đang ngồi/nằm cùng (chế độ chung).
+  private standUp() {
+    this.endAction(this.player);
+    const Q = this.partner;
+    if (!this.remote && this.pairSpot && Q.action === this.pairSpot) this.endAction(Q);
+    this.pairSpot = null;
+  }
+
   // Bấm nút tương tác. Trả về id khung ảnh nếu cần mở chọn ảnh.
   act(): { photo: string } | null {
     const p = this.computePrompt();
     if (!p) return null;
     const P = this.player;
     if (p.type === "stand") {
-      this.endAction(P);
-      if (!this.remote && this.partner.action) this.endAction(this.partner);
+      this.standUp();
     } else if (p.type === "spot") {
       const s = SPOT_BY_ID.get(p.id);
       if (!s) return null;
@@ -213,7 +232,10 @@ export class Game {
       }
       // Người kia (khi chưa online) ngồi/nằm cùng ở chỗ bên cạnh.
       const pair = s.pair ? SPOT_BY_ID.get(s.pair) : null;
-      if (!this.remote && pair && !this.occupied(pair.id)) this.startAction(this.partner, pair);
+      if (!this.remote && this.together && pair && !this.occupied(pair.id)) {
+        this.startAction(this.partner, pair);
+        this.pairSpot = pair.id;
+      }
     } else if (p.type === "dog") {
       const d = this.dogs[p.idx];
       if (d) d.petT = 2.5;
@@ -287,10 +309,7 @@ export class Game {
     const run = this.keys.run || this.joy.run;
 
     // Đang ngồi/nằm mà bấm đi → đứng dậy.
-    if (P.action && mag > 0.3) {
-      this.endAction(P);
-      if (!this.remote && Q.action) this.endAction(Q);
-    }
+    if (P.action && mag > 0.3) this.standUp();
 
     if (mag > 0.3) this.skyLook = false;
     if (!P.action) {
@@ -315,7 +334,7 @@ export class Game {
     }
 
     if (this.remote) this.followRemote(Q, dt);
-    else if (!Q.action) this.followTrail(Q, dt);
+    else if (this.together && !Q.action) this.followTrail(Q, dt);
     else Q.speed = approach(Q.speed, 0, dt * 8);
 
     this.tickDogs(dt);

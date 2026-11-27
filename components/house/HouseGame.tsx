@@ -199,6 +199,23 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
   const [partnerOnline, setPartnerOnline] = useState(false);
   const [partnerLoc, setPartnerLoc] = useState<string | null>(null);
   const [skyMode, setSkyMode] = useState<SkyMode>("auto");
+  const [together, setTogether] = useState(false);
+
+  // Mỗi nhân vật di chuyển riêng: đổi người điều khiển thì người kia đứng yên tại chỗ.
+  const switchCharacter = useCallback(() => {
+    if (game.partnerOnline) return;
+    const next: Role = game.controlled === "nam" ? "nu" : "nam";
+    game.setControlled(next);
+    setControlled(next);
+  }, [game]);
+
+  // Chế độ chung: người kia đi theo + ngồi/nằm cùng.
+  const toggleTogether = useCallback(() => {
+    const on = !game.together;
+    game.setTogether(on);
+    setTogether(on);
+    setToast(on ? "👫 Đi cùng nhau" : "🚶 Mỗi người đi riêng");
+  }, [game]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [full, setFull] = useState(false);
   const wrap = useRef<HTMLDivElement>(null);
@@ -365,6 +382,8 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       const k = e.key.toLowerCase();
       if (["arrowup", "arrowdown", "arrowleft", "arrowright", " "].includes(k)) e.preventDefault();
       if (k === "q") game.rotate(Math.PI / 4);
+      if (k === "c" && !e.repeat) switchCharacter();
+      if (k === "t" && !e.repeat && !game.partnerOnline) toggleTogether();
       if (k === "e") game.rotate(-Math.PI / 4);
       if ((k === "f" || k === " " || k === "enter") && !e.repeat) doAct();
       pressed.add(k);
@@ -386,7 +405,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       window.removeEventListener("keyup", up);
       window.removeEventListener("blur", blur);
     };
-  }, [game, doAct]);
+  }, [game, doAct, switchCharacter, toggleTogether]);
 
   useEffect(() => {
     const el = wrap.current;
@@ -423,11 +442,6 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
     else wrap.current?.requestFullscreen?.().catch(() => {});
   }
 
-  function switchCharacter() {
-    const next: Role = controlled === "nam" ? "nu" : "nam";
-    game.setControlled(next);
-    setControlled(next);
-  }
 
   function cycleSky() {
     const next = SKY_NEXT[skyMode];
@@ -535,9 +549,18 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
           </button>
         )}
         {!partnerOnline && (
-          <button className={btn} onClick={switchCharacter} title="Đổi nhân vật đang điều khiển">
-            🔄 {names[controlled]}
-          </button>
+          <>
+            <button
+              className={`${btn} ${together ? "!bg-[var(--nu)] !text-white" : ""}`}
+              onClick={toggleTogether}
+              title="Bật: người kia đi theo và ngồi/nằm cùng. Tắt: mỗi người di chuyển riêng (phím T)"
+            >
+              {together ? "👫 Đi cùng nhau" : "🚶 Đi riêng"}
+            </button>
+            <button className={btn} onClick={switchCharacter} title="Đổi nhân vật đang điều khiển (phím C)">
+              🔄 {names[controlled]}
+            </button>
+          </>
         )}
         <button className={btn} onClick={toggleFull} title="Toàn màn hình">
           {full ? "↙" : "⛶"}
@@ -577,7 +600,7 @@ export default function HouseGame({ myRole, names }: { myRole: Role | null; name
       <input ref={fileInput} type="file" accept="image/*" className="hidden" onChange={onFile} />
 
       <div className="pointer-events-none absolute bottom-4 left-1/2 -translate-x-1/2 hidden md:block rounded-full bg-black/35 text-white text-xs px-3 py-1 whitespace-nowrap">
-        WASD đi · Shift chạy · F tương tác · Q/E hoặc kéo chuột để xoay · cuộn để zoom
+        WASD đi · Shift chạy · F tương tác · C đổi người · T đi cùng/riêng · Q/E xoay · cuộn zoom
       </div>
     </div>
   );

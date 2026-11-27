@@ -160,13 +160,13 @@ export function useTexture(key: string, make: () => THREE.Texture) {
   return tex;
 }
 
-// Ngói: các hàng ngói xếp lớp, nâu đậm.
+// Ngói: các hàng ngói xếp lớp, xanh biển.
 export function roofTexture(repeat: [number, number]) {
   return canvasTex(
     128,
     128,
     (ctx) => {
-      ctx.fillStyle = "#5a3322";
+      ctx.fillStyle = "#1f4a78";
       ctx.fillRect(0, 0, 128, 128);
       for (let row = 0; row < 8; row++) {
         const y = row * 16;
@@ -174,8 +174,8 @@ export function roofTexture(repeat: [number, number]) {
         for (let col = -1; col < 9; col++) {
           const x = col * 16 + shift;
           const g = ctx.createLinearGradient(0, y, 0, y + 16);
-          g.addColorStop(0, "#6e412c");
-          g.addColorStop(1, "#4a2a1b");
+          g.addColorStop(0, "#3d7cc0");
+          g.addColorStop(1, "#1d4673");
           ctx.fillStyle = g;
           ctx.beginPath();
           ctx.moveTo(x, y);
